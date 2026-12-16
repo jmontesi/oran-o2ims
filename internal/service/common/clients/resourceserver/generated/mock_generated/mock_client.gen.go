@@ -384,6 +384,26 @@ func (mr *MockClientInterfaceMockRecorder) GetOCloudSites(ctx, params any, reqEd
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOCloudSites", reflect.TypeOf((*MockClientInterface)(nil).GetOCloudSites), varargs...)
 }
 
+// GetPerformanceDictionary mocks base method.
+func (m *MockClientInterface) GetPerformanceDictionary(ctx context.Context, performanceDictionaryId types.UUID, reqEditors ...generated0.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, performanceDictionaryId}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetPerformanceDictionary", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPerformanceDictionary indicates an expected call of GetPerformanceDictionary.
+func (mr *MockClientInterfaceMockRecorder) GetPerformanceDictionary(ctx, performanceDictionaryId any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, performanceDictionaryId}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPerformanceDictionary", reflect.TypeOf((*MockClientInterface)(nil).GetPerformanceDictionary), varargs...)
+}
+
 // GetResource mocks base method.
 func (m *MockClientInterface) GetResource(ctx context.Context, resourcePoolId generated0.ResourcePoolId, resourceId generated0.ResourceId, reqEditors ...generated0.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -482,6 +502,26 @@ func (mr *MockClientInterfaceMockRecorder) GetResourceTypeAlarmDictionary(ctx, r
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, resourceTypeId}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceTypeAlarmDictionary", reflect.TypeOf((*MockClientInterface)(nil).GetResourceTypeAlarmDictionary), varargs...)
+}
+
+// GetResourceTypePerformanceDictionary mocks base method.
+func (m *MockClientInterface) GetResourceTypePerformanceDictionary(ctx context.Context, resourceTypeId types.UUID, reqEditors ...generated0.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, resourceTypeId}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetResourceTypePerformanceDictionary", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetResourceTypePerformanceDictionary indicates an expected call of GetResourceTypePerformanceDictionary.
+func (mr *MockClientInterfaceMockRecorder) GetResourceTypePerformanceDictionary(ctx, resourceTypeId any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, resourceTypeId}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceTypePerformanceDictionary", reflect.TypeOf((*MockClientInterface)(nil).GetResourceTypePerformanceDictionary), varargs...)
 }
 
 // GetResourceTypes mocks base method.
@@ -888,6 +928,26 @@ func (mr *MockClientWithResponsesInterfaceMockRecorder) GetOCloudSitesWithRespon
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOCloudSitesWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetOCloudSitesWithResponse), varargs...)
 }
 
+// GetPerformanceDictionaryWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) GetPerformanceDictionaryWithResponse(ctx context.Context, performanceDictionaryId types.UUID, reqEditors ...generated0.RequestEditorFn) (*generated0.GetPerformanceDictionaryResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, performanceDictionaryId}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetPerformanceDictionaryWithResponse", varargs...)
+	ret0, _ := ret[0].(*generated0.GetPerformanceDictionaryResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPerformanceDictionaryWithResponse indicates an expected call of GetPerformanceDictionaryWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) GetPerformanceDictionaryWithResponse(ctx, performanceDictionaryId any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, performanceDictionaryId}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPerformanceDictionaryWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetPerformanceDictionaryWithResponse), varargs...)
+}
+
 // GetResourcePoolWithResponse mocks base method.
 func (m *MockClientWithResponsesInterface) GetResourcePoolWithResponse(ctx context.Context, resourcePoolId generated0.ResourcePoolId, reqEditors ...generated0.RequestEditorFn) (*generated0.GetResourcePoolResponse, error) {
 	m.ctrl.T.Helper()
@@ -946,6 +1006,26 @@ func (mr *MockClientWithResponsesInterfaceMockRecorder) GetResourceTypeAlarmDict
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, resourceTypeId}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceTypeAlarmDictionaryWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetResourceTypeAlarmDictionaryWithResponse), varargs...)
+}
+
+// GetResourceTypePerformanceDictionaryWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) GetResourceTypePerformanceDictionaryWithResponse(ctx context.Context, resourceTypeId types.UUID, reqEditors ...generated0.RequestEditorFn) (*generated0.GetResourceTypePerformanceDictionaryResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, resourceTypeId}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetResourceTypePerformanceDictionaryWithResponse", varargs...)
+	ret0, _ := ret[0].(*generated0.GetResourceTypePerformanceDictionaryResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetResourceTypePerformanceDictionaryWithResponse indicates an expected call of GetResourceTypePerformanceDictionaryWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) GetResourceTypePerformanceDictionaryWithResponse(ctx, resourceTypeId any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, resourceTypeId}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceTypePerformanceDictionaryWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetResourceTypePerformanceDictionaryWithResponse), varargs...)
 }
 
 // GetResourceTypeWithResponse mocks base method.

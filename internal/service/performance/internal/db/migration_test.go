@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/oapi-codegen/nullable"
 	. "github.com/onsi/gomega"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/api"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
@@ -83,7 +84,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	initial, err := repository.GetPerformanceServiceConfiguration(ctx)
 	requireDatabaseSuccess(t, err)
 	g.Expect(initial.Version).To(Equal(int64(1)))
-	g.Expect(initial.RetentionPeriod).To(Equal(7))
+	g.Expect(initial.RetentionPeriod).To(Equal(api.DefaultRetentionPeriod))
 	g.Expect(initial.Extensions).To(BeNil())
 
 	for _, tc := range []struct{ name, statement, code string }{

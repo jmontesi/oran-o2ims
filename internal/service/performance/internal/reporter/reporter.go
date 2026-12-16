@@ -28,8 +28,7 @@ type Reporter interface {
 	RemoveSubscription(context.Context, uuid.UUID) error
 }
 
-// Delivery accepts an addressed report, either durably enqueuing a webhook or
-// publishing to a stream. Advance the series watermark only after success.
+// Delivery durably enqueues an addressed webhook report.
 type Delivery interface {
 	Deliver(context.Context, pm.PerformanceMeasurementReport) error
 }
@@ -56,13 +55,13 @@ func NewSeriesKey(subscriptionID, jobID uuid.UUID, sample thanos.EvaluatedSample
 }
 
 type SeriesState struct {
-	LastReportedSampleTime time.Time
-	LastReportedAt         time.Time // Wall clock for heartbeat scheduling.
-	LastValue              float64
+	LastEvaluationTime time.Time
+	LastReportedAt     time.Time // Wall clock for heartbeat scheduling.
+	LastValue          float64
 }
 
-// IsNewSample suppresses repeated and out-of-order source samples across ticks.
+// IsNewEvaluation suppresses repeated and out-of-order evaluation steps across ticks.
 // A heartbeat may deliberately re-report a last value with its original time.
-func (s SeriesState) IsNewSample(sampleTime time.Time) bool {
-	return sampleTime.After(s.LastReportedSampleTime)
+func (s SeriesState) IsNewEvaluation(evaluationTime time.Time) bool {
+	return evaluationTime.After(s.LastEvaluationTime)
 }

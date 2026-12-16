@@ -1001,6 +1001,11 @@ type ClientInterface interface {
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
 	GetClusterResourceType(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetClusterResourceTypePerformanceDictionary Read the performance dictionary for this clusterResourceType
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId}/performanceDictionary (the `GetClusterResourceTypePerformanceDictionary` operationId).
+	GetClusterResourceTypePerformanceDictionary(ctx context.Context, clusterResourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetClusterResources Get cluster resources
 	//
 	// Returns the list of cluster resources.
@@ -1036,6 +1041,11 @@ type ClientInterface interface {
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
 	GetNodeClusterTypeAlarmDictionary(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetNodeClusterTypePerformanceDictionary Read the performance dictionary for this nodeClusterType
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/performanceDictionary (the `GetNodeClusterTypePerformanceDictionary` operationId).
+	GetNodeClusterTypePerformanceDictionary(ctx context.Context, nodeClusterTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetNodeClusters Get node clusters
 	//
 	// Returns the list of node clusters.
@@ -1049,6 +1059,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
 	GetNodeCluster(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPerformanceDictionary Read the performance dictionary for this dictionary ID
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+	GetPerformanceDictionary(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSubscriptions Get subscriptions
 	//
@@ -1226,6 +1241,21 @@ func (c *Client) GetClusterResourceType(ctx context.Context, clusterResourceType
 	return c.Client.Do(req)
 }
 
+// GetClusterResourceTypePerformanceDictionary Read the performance dictionary for this clusterResourceType
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId}/performanceDictionary (the `GetClusterResourceTypePerformanceDictionary` operationId).
+func (c *Client) GetClusterResourceTypePerformanceDictionary(ctx context.Context, clusterResourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetClusterResourceTypePerformanceDictionaryRequest(c.Server, clusterResourceTypeId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetClusterResources Get cluster resources
 //
 // Returns the list of cluster resources.
@@ -1311,6 +1341,21 @@ func (c *Client) GetNodeClusterTypeAlarmDictionary(ctx context.Context, nodeClus
 	return c.Client.Do(req)
 }
 
+// GetNodeClusterTypePerformanceDictionary Read the performance dictionary for this nodeClusterType
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/performanceDictionary (the `GetNodeClusterTypePerformanceDictionary` operationId).
+func (c *Client) GetNodeClusterTypePerformanceDictionary(ctx context.Context, nodeClusterTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNodeClusterTypePerformanceDictionaryRequest(c.Server, nodeClusterTypeId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetNodeClusters Get node clusters
 //
 // Returns the list of node clusters.
@@ -1335,6 +1380,21 @@ func (c *Client) GetNodeClusters(ctx context.Context, params *GetNodeClustersPar
 // Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
 func (c *Client) GetNodeCluster(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetNodeClusterRequest(c.Server, nodeClusterId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPerformanceDictionary Read the performance dictionary for this dictionary ID
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+func (c *Client) GetPerformanceDictionary(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPerformanceDictionaryRequest(c.Server, performanceDictionaryId)
 	if err != nil {
 		return nil, err
 	}
@@ -1860,6 +1920,40 @@ func NewGetClusterResourceTypeRequest(server string, clusterResourceTypeId Clust
 	return req, nil
 }
 
+// NewGetClusterResourceTypePerformanceDictionaryRequest constructs an http.Request for the GetClusterResourceTypePerformanceDictionary method
+func NewGetClusterResourceTypePerformanceDictionaryRequest(server string, clusterResourceTypeId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "clusterResourceTypeId", clusterResourceTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureCluster/v1/clusterResourceTypes/" + pathParam0 + "/performanceDictionary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetClusterResourcesRequest constructs an http.Request for the GetClusterResources method
 func NewGetClusterResourcesRequest(server string, params *GetClusterResourcesParams) (*http.Request, error) {
 	var err error
@@ -2142,6 +2236,40 @@ func NewGetNodeClusterTypeAlarmDictionaryRequest(server string, nodeClusterTypeI
 	return req, nil
 }
 
+// NewGetNodeClusterTypePerformanceDictionaryRequest constructs an http.Request for the GetNodeClusterTypePerformanceDictionary method
+func NewGetNodeClusterTypePerformanceDictionaryRequest(server string, nodeClusterTypeId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "nodeClusterTypeId", nodeClusterTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusterTypes/" + pathParam0 + "/performanceDictionary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetNodeClustersRequest constructs an http.Request for the GetNodeClusters method
 func NewGetNodeClustersRequest(server string, params *GetNodeClustersParams) (*http.Request, error) {
 	var err error
@@ -2249,6 +2377,40 @@ func NewGetNodeClusterRequest(server string, nodeClusterId NodeClusterId) (*http
 	}
 
 	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusters/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPerformanceDictionaryRequest constructs an http.Request for the GetPerformanceDictionary method
+func NewGetPerformanceDictionaryRequest(server string, performanceDictionaryId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "performanceDictionaryId", performanceDictionaryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureCluster/v1/performanceDictionaries/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2580,6 +2742,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
 	GetClusterResourceTypeWithResponse(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*GetClusterResourceTypeResponse, error)
 
+	// GetClusterResourceTypePerformanceDictionaryWithResponse Read the performance dictionary for this clusterResourceType
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId}/performanceDictionary (the `GetClusterResourceTypePerformanceDictionary` operationId).
+	GetClusterResourceTypePerformanceDictionaryWithResponse(ctx context.Context, clusterResourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetClusterResourceTypePerformanceDictionaryResponse, error)
+
 	// GetClusterResourcesWithResponse Get cluster resources
 	//
 	// Returns the list of cluster resources.
@@ -2625,6 +2794,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
 	GetNodeClusterTypeAlarmDictionaryWithResponse(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*GetNodeClusterTypeAlarmDictionaryResponse, error)
 
+	// GetNodeClusterTypePerformanceDictionaryWithResponse Read the performance dictionary for this nodeClusterType
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/performanceDictionary (the `GetNodeClusterTypePerformanceDictionary` operationId).
+	GetNodeClusterTypePerformanceDictionaryWithResponse(ctx context.Context, nodeClusterTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetNodeClusterTypePerformanceDictionaryResponse, error)
+
 	// GetNodeClustersWithResponse Get node clusters
 	//
 	// Returns the list of node clusters.
@@ -2642,6 +2818,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
 	GetNodeClusterWithResponse(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*GetNodeClusterResponse, error)
+
+	// GetPerformanceDictionaryWithResponse Read the performance dictionary for this dictionary ID
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureCluster/v1/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+	GetPerformanceDictionaryWithResponse(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPerformanceDictionaryResponse, error)
 
 	// GetSubscriptionsWithResponse Get subscriptions
 	//
@@ -3262,6 +3445,89 @@ func (r GetClusterResourceTypeResponse) ContentType() string {
 	return ""
 }
 
+type GetClusterResourceTypePerformanceDictionaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *externalRef0.PerformanceDictionary
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON501 the response for an HTTP 501 `application/problem+json` response
+	ApplicationProblemJSON501 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetJSON200() *externalRef0.PerformanceDictionary {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetApplicationProblemJSON501 returns the response for an HTTP 501 `application/problem+json` response
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON501() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetClusterResourceTypePerformanceDictionaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetClusterResourceTypePerformanceDictionaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetClusterResourceTypePerformanceDictionaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetClusterResourceTypePerformanceDictionaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetClusterResourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3628,6 +3894,89 @@ func (r GetNodeClusterTypeAlarmDictionaryResponse) ContentType() string {
 	return ""
 }
 
+type GetNodeClusterTypePerformanceDictionaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *externalRef0.PerformanceDictionary
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON501 the response for an HTTP 501 `application/problem+json` response
+	ApplicationProblemJSON501 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetJSON200() *externalRef0.PerformanceDictionary {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetApplicationProblemJSON501 returns the response for an HTTP 501 `application/problem+json` response
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetApplicationProblemJSON501() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNodeClusterTypePerformanceDictionaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNodeClusterTypePerformanceDictionaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNodeClusterTypePerformanceDictionaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNodeClusterTypePerformanceDictionaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetNodeClustersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3767,6 +4116,89 @@ func (r GetNodeClusterResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetNodeClusterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPerformanceDictionaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *externalRef0.PerformanceDictionary
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON501 the response for an HTTP 501 `application/problem+json` response
+	ApplicationProblemJSON501 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPerformanceDictionaryResponse) GetJSON200() *externalRef0.PerformanceDictionary {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetApplicationProblemJSON501 returns the response for an HTTP 501 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON501() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPerformanceDictionaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPerformanceDictionaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPerformanceDictionaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPerformanceDictionaryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4169,6 +4601,19 @@ func (c *ClientWithResponses) GetClusterResourceTypeWithResponse(ctx context.Con
 	return ParseGetClusterResourceTypeResponse(rsp)
 }
 
+// GetClusterResourceTypePerformanceDictionaryWithResponse Read the performance dictionary for this clusterResourceType
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId}/performanceDictionary (the `GetClusterResourceTypePerformanceDictionary` operationId).
+func (c *ClientWithResponses) GetClusterResourceTypePerformanceDictionaryWithResponse(ctx context.Context, clusterResourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetClusterResourceTypePerformanceDictionaryResponse, error) {
+	rsp, err := c.GetClusterResourceTypePerformanceDictionary(ctx, clusterResourceTypeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetClusterResourceTypePerformanceDictionaryResponse(rsp)
+}
+
 // GetClusterResourcesWithResponse Get cluster resources
 //
 // Returns the list of cluster resources.
@@ -4244,6 +4689,19 @@ func (c *ClientWithResponses) GetNodeClusterTypeAlarmDictionaryWithResponse(ctx 
 	return ParseGetNodeClusterTypeAlarmDictionaryResponse(rsp)
 }
 
+// GetNodeClusterTypePerformanceDictionaryWithResponse Read the performance dictionary for this nodeClusterType
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/performanceDictionary (the `GetNodeClusterTypePerformanceDictionary` operationId).
+func (c *ClientWithResponses) GetNodeClusterTypePerformanceDictionaryWithResponse(ctx context.Context, nodeClusterTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetNodeClusterTypePerformanceDictionaryResponse, error) {
+	rsp, err := c.GetNodeClusterTypePerformanceDictionary(ctx, nodeClusterTypeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNodeClusterTypePerformanceDictionaryResponse(rsp)
+}
+
 // GetNodeClustersWithResponse Get node clusters
 //
 // Returns the list of node clusters.
@@ -4272,6 +4730,19 @@ func (c *ClientWithResponses) GetNodeClusterWithResponse(ctx context.Context, no
 		return nil, err
 	}
 	return ParseGetNodeClusterResponse(rsp)
+}
+
+// GetPerformanceDictionaryWithResponse Read the performance dictionary for this dictionary ID
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureCluster/v1/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+func (c *ClientWithResponses) GetPerformanceDictionaryWithResponse(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPerformanceDictionaryResponse, error) {
+	rsp, err := c.GetPerformanceDictionary(ctx, performanceDictionaryId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPerformanceDictionaryResponse(rsp)
 }
 
 // GetSubscriptionsWithResponse Get subscriptions
@@ -4802,6 +5273,74 @@ func ParseGetClusterResourceTypeResponse(rsp *http.Response) (*GetClusterResourc
 	return response, nil
 }
 
+// ParseGetClusterResourceTypePerformanceDictionaryResponse parses an HTTP response from a GetClusterResourceTypePerformanceDictionaryWithResponse call
+func ParseGetClusterResourceTypePerformanceDictionaryResponse(rsp *http.Response) (*GetClusterResourceTypePerformanceDictionaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetClusterResourceTypePerformanceDictionaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest externalRef0.PerformanceDictionary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetClusterResourcesResponse parses an HTTP response from a GetClusterResourcesWithResponse call
 func ParseGetClusterResourcesResponse(rsp *http.Response) (*GetClusterResourcesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -5093,6 +5632,74 @@ func ParseGetNodeClusterTypeAlarmDictionaryResponse(rsp *http.Response) (*GetNod
 	return response, nil
 }
 
+// ParseGetNodeClusterTypePerformanceDictionaryResponse parses an HTTP response from a GetNodeClusterTypePerformanceDictionaryWithResponse call
+func ParseGetNodeClusterTypePerformanceDictionaryResponse(rsp *http.Response) (*GetNodeClusterTypePerformanceDictionaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNodeClusterTypePerformanceDictionaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest externalRef0.PerformanceDictionary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetNodeClustersResponse parses an HTTP response from a GetNodeClustersWithResponse call
 func ParseGetNodeClustersResponse(rsp *http.Response) (*GetNodeClustersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -5202,6 +5809,74 @@ func ParseGetNodeClusterResponse(rsp *http.Response) (*GetNodeClusterResponse, e
 			return nil, err
 		}
 		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPerformanceDictionaryResponse parses an HTTP response from a GetPerformanceDictionaryWithResponse call
+func ParseGetPerformanceDictionaryResponse(rsp *http.Response) (*GetPerformanceDictionaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPerformanceDictionaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest externalRef0.PerformanceDictionary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON501 = &dest
 
 	}
 
@@ -5432,104 +6107,112 @@ func ParseGetSubscriptionResponse(rsp *http.Response) (*GetSubscriptionResponse,
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7F17c9s4kv8qKN1VTbKnh1/xJJ6auvLazo5qk9hnO3t1FaViiGxamJAAA4B2NBl/9ys8+AYl6hEnk+X8",
-	"M7EEAt2N7l//0ACoLz2PRTGjQKXoHX3pxZjjCCRw/ZcXJkICvwTBEu7BPzhL4rGvvvFBeJzEkjDaO+q9",
-	"peRTAoj4QCUJCHDEAoSRfRxx+zy6VR0MJ7TX78FnHMUh9I56+899b3q4Px1Md4OdwYG/5w2eP58Gg2eH",
-	"BweHhz/vQLCz2+v3iBooxnLW6/cojtSTDeL1exw+JYSD3zuSPIF+T3gziLCSO2A8wrJ31EsSolrKeax6",
-	"EpITett7eOhXO91A3a+m6LZ1vJ7Hm+iJ1AA1ZXfx4YtnPz8b7AcvdgYHMH02mD4P8OB58Bz29oMXL7xg",
-	"p5WyVrgNFWZRxOgHHJMPLAaq/o9DzKNT4ildMZ+3158i/Sjys2e3N9F1ob6C3uFLAqEv6vpez4hAby/H",
-	"6FMCfI4yLEBKBBBSIDnDEuEwRAo1QviMsJScTBMJAmEOiFAvTHzwEaFIzkC5SMyoUN4xoTc3NxOKw/BD",
-	"oMe3H6SG0GMWLZG26xVV9iHASah0DnAoQLVPwhBPld2NeVoZAT5rOZsMccKiCCMBygISfBQSIdXca4EQ",
-	"hwA4UA8EkgzZrlDAWZTqnIRSa3yGvVn1IUQEwvZDpWsfMY7UYJ8S/XU2jPpSFISYzpEIsZiBGKKXjE+o",
-	"dbh+UQolwI3HEir5/AaJZGr6YoH5Bj5LoIIwKm7MKEfZxNgerNF/zVuObHe23YT+7wzU7BJR8BAi6E8S",
-	"JQJ8RJlV4J6EIZpCKpuvTWJMbvyDCGPZakMEd0AR0TLPtV/B5zgkHpHhPHexRBB6q5pM6I0R+iYXqBqS",
-	"2tJ1nRqcr2yLkgO2cq9gC35l9SxE0uN71S1I4zfqKesxCFN/Azez7tUwH219TEGQGsn0ljkQB5lwqj1t",
-	"g9lff9ZDCbw+61eAuTdDHicSOMF6Dk8YlZhQgRgFNVUR44BEuWG/Mk0QEY+FjIoh0i5Qaa5dYEJlEoeA",
-	"PNO/ihBMEYuBY8l4P/OR3HHUdBaFuMNhopzhegbZc8jDdEKnqvE8neSAhSG7VwMYqwg9x3+i8/SZP9Fr",
-	"wFqCdf77c0L/HGT/Ff65xn+qL+WuVN6ontFrLL0ZCIsw1iJeOiPqI22ERrnQDXy6MX+5+yICwacEhyqG",
-	"FnRn+rqVy/q65YBVAMgZpk39pX3BzQp9Me6U0/RF6DK5tNsE+ZOi0V7hUh1DEGKhgoW+lumY91VVMO/b",
-	"9EWtUzT05TMQiDKZOkeDbLYv6xTNcqmelvmF7csaf3Ffy+z/p4rI6+ypUrJQDym8Ux0U+rGAav9i09/B",
-	"k/VcMqHpo7Z9Yz5BxXSSCAdBGViVqCA+TOjy/KFA9tcn8MkB6P2z/3mapZDr3CyKQqiOMb9NIrXUzRS0",
-	"YFWVVQvx6aYAgCyKMQcxod4MvI/ZfJgZZEuDf5hKpMNKYa6Z43QAgUQSx4xLFCWhJArCUyCuWlELkI6f",
-	"mXJCq7ZsSMVaPiJnwNHN2dWNmtubt1d1AxPqNPBV/+3V03KatkZOY0RlRiz6qRuoAUSMNatRdI4C+EqN",
-	"KSCRcM4S6lu3IfQ2BPQpYRLEcEIX611kJNadTR5CN9E8XaLeOP1Gs4Gf8lY/VfTJZiDLrA15WPuV4iN9",
-	"TUiMF0QoSoREkYpbFDBuGKpZL0mdmH2iiIFSSTdy+F6eWzWzcWlO1PqpoCn6G6b+3yrhlU2gMpGa7Zb2",
-	"+KUpvKpTv5yhGd66nKJlguRyPG3kZ5pnLeZnlPlwYvpZobShnkqHr0p4+Gxvb/fZ4cHg+XTn2eBg9xAP",
-	"poG3P/D2nu1MvcMD2MXYvaovy7LZir7Q14plm6Ju7pLN2mWLulCbKSmSaabQChoWH6sqh/HzfX9nigf4",
-	"GcDgINgNBlN4fjAI9vcPpnu7u4eHXuBWriLMJpo9pI312tBa7GSG6S28YUoTDxsNqwqPqelahTKeskQq",
-	"Vk/oHVDJ+Bx5ugvFCfI++r2Yq+wiCZhaLqMiiYBfLbFtljZRzNkdseCsQjntIV2SFg2jrb1EfeW8uYBn",
-	"Svhr3aIqwnmBj2RIaLLMEdpBA+RpEttHu2iAIuaTYN5He2iAfFAYa2aeJlHv6N1Of7e/9z4ThVAJt8Cr",
-	"srjscIySmpdJhjjEHARQabCv2IsuW8h2ljDM6hIC9wS8vXyV0gfTUq3HiEiJX+qBaU5w2lU13kNPTs9e",
-	"nV2fPR2isS20xIwo6dmEMpedfSyxhgeBfAgINcU8L8SKve0P94aHWQUgJ5S6Y5PyNM1WwytiqWUXipvE",
-	"cUhMVzEnjJ/rb64klnoFOmIcxUzIwscmgGuGq7RqKGIS0d5GO+jJyeXZ8fXZU0VVdtGT1+en45f/91Sr",
-	"WV7llK00ocvNtNAwi6yRtp5QbWVuSBOhKPOckoHMp9pAlQ63YKGCTRgv+NQiC01oS0dabqHyjG9ooIci",
-	"fr+rokATRL13GPqkvE/RCrSRfQhlT1VhGnNJAqzkT/d6HHXEcQZJIqWYKH3wiXiK7mdEm1NPst2kIQJN",
-	"sWJmaW4kEiLRImtlH2DO8by37hZZKmfFbGqxIjH1oB1utty5Gi8dV/u2+a5gpWE7KUqDVcf+LYkwRRyw",
-	"j6choMKXaZC4Nwpro+QEXDuGb9YNOLwoOkxVGpU+BJiVCRUxeMoKPnqi0oYytI+5T/4A/ynK/Q49+Qjz",
-	"zG30YhmTkKmQ0jIYtCe5O09oxg2MYxcMnLl2Az5FEE2BnzsSX1oNZ3pxWpkvUZAuJPSjDvdbUE0r7rzU",
-	"fQ2vq47+xlY0XBPknh++wP8dDpjTtSwmG+I0wnGs9WvjjRVAc20Va4XLftJfsM2aPdkC9fSeu4s8qTF9",
-	"s+GvrFq1qEBTCBm91Vs4rLryqpPXtQ8iNIS/7iHDnuFa4LMEmK0v1fy4pLiee5dsq2J0ROjYNN5Vc4j9",
-	"cxrOK3uiJgL6PUNsbXPVYnNIa1ZhS7B2nLUrApfej3ZjFGqGqGYpcz9fDhKtVV4cofmplTZhKtoEpXtV",
-	"1YaOIP3okuhrX3dYlHtXy/vbcc+ynj9m2q2rtoZTl3tb3amzbOLwaZcDv8kLSO0cVz2QCtuCQ7dK0BKi",
-	"ONQrDPt8MT8XJKxT6RaZgwCVb1atSaaSlQa3cYOwEOSWOsoz9zOWnthRay4pTL2kdZXGzuUpEeZsD2H0",
-	"dIXwk/BZpkrM7RENFIGcMX1AwC90q/6u5Ud2Bxydn4Qs8dEVMXsBLbKxxlFHSj6PbdrQ9FLTDM1KbPLw",
-	"WBRzYjem6izFeIA+I2nbFOZik2WUOwvX2Jtw14dSqlw7ikcKBMQc1rJbFHoHhVEheeLJmktvuiLcEJ5r",
-	"kvzVQblJoVWgeLlR6BbwZI1c3GILYrx8TO2dDmgdrrHoqW6wuOB2Mb9qAru+c2/DkWCcsbsk1bXnacV0",
-	"5+ZoW4jA0gA/Thw2q7VqNJZ6WhqSq9PkTcKyOSJW5WLFDaKVd6LqW3CVpQQOwyn2PrrTWpCE4Rx9SnBo",
-	"POTt5dhUBzJuE3PmgZ/wtHbiYWo+EwJhdMFMWlTGnNBxKpWu4xY32KqbgzMpY3E0GomIDe2nQ49F6u/R",
-	"3e6IeYqMfMi0/MCmAvidZp51WtJyn80BkZmWLDB7SQLpnSY/gXQ3qNjrsA1YNx1KPEnPNqjB7WDGpD7T",
-	"e0yFcxocYsYVl2Q828c3/ebsszjxaEJL+2LKWMQDfaaQQ8A49BEJ9FnE0PJpNWIWv3IGVB8gsHKp6E9l",
-	"aMAlsbq1S6a022t5KyKUBMxLT32oJ84HmpUO1zkWUJ2ohhJN0/IqDRtXwDqOoh5fjP8FXLSNYHRnGqex",
-	"c3wxdgXvXd5lrv/ecGe448Sj1QQV7SRNma+VRSwRGcek2H8m9ruCNlaFh/cFBvyfHILeUe8/Rvn1qJHd",
-	"uh8ttreDHSecXHAIyOey5UbneyQSHwgNODa8POGQgdbobm99q+prJBAQSlZAcXutJXusXobVLfJKXNP1",
-	"iVd2jiKQWO8CfoT5wJ4pwISLbEGChWAeUUvuyBwVDpIwf8pCHodQB6HjulHNFlpAc6CiiVz5CpXMYbRs",
-	"s9Gen9CUlHleoncT/YSnq1djmRALaZv+grDvg9+3Jw78vjmGQLJzTeb0Qe/49PTstNfvmQ1T9S+9kTo+",
-	"Oy1Eco5iuDxvLiC7MCCpsl3iOgWTizsFJT7HRICfHx9Q319wEmE+R/+EOSLUmln7DMrvHrVbC1iJFxCG",
-	"gsAho7fAc/p5l817WfL8jBymPsLOLTRG0/OoKQRMaOXpXGlCFWMs5DOsMb1wMl7fdlACKTbjA1Z93it3",
-	"mOE4Bgq+FUUAFeYErJICggA8KfolcfrmSL3exCJRjD3lvJgDzrBKzIWEqCGTaSVeYSGNGy9z4eq0IYtD",
-	"iNBi+armwf6i4d846XA2k2LGuDSnh7PdZ/VYU50GsPp3Q0Cm3qvoh97Os7ISgfSTyniJZAqsVBac64sK",
-	"mCbq35Vge3t9/vr4enyiwuz4zdvjV84gizDFtxABlWMqgQfYXSDMQCxrrt1Itzc1Krs0UdLaI8YcUxER",
-	"qSY821o+o5LIebr4uDy7ur4cn1yPz98c6XOfBV6Bxq+v0JXhSsI8bEBT35OKiDQOfL43fn1VKdikJtDf",
-	"ObWu5qT4Y5EQayRfMjkku3XEePnmkkhPhJmZK3G/0rWK2ALPR5ijJxf/fJqhz4TW/DgzYGb1XxAZwrAk",
-	"Sal320UGn2h8uurWsEp3TIB/CSpRHWthxIJIuE2Ir4uxStr0YcVVMeEIm8fb7AnVgb8YiXVQqGc6BxQ3",
-	"qVMJyaaIcPvI+1UYSDabqzGQ/GKtm4GUmc3anK3SlcMdWtwRVsvWcS0DV73ZXKcal5YXNn3fEzkjKtNl",
-	"y4tVMm82wpVWtJH0/6tC8KvRZh5X8FJLGvl0qHBTcolFuSPvdF1hhnkOE+gOqM94doJMJFo4bMo7lWVL",
-	"UVJM0VRRgpRh+trQKoOb+pNXfViwQN4rFPchJHfA7UU3IlRc+4knmypiGt8bDrIOLo/fINPCkE1Q6aFE",
-	"K48MSxEzbBbW1i1i4KnuxU21YcR8CBXDmNDS51Ybt4zfMOUh1CW97zzpGTdzhal2PxsfhUk1MKGvuxNR",
-	"xxKsz/qKYerYLAl95dk6yhRpNBOMMwvWXFmPm71aoHX+LL83oQGNliBnKaAz26yWI2sLubZZ84KzaQjR",
-	"KUhMQvM+lnL2y5bex9l7FxbU4Zcco+gd0zmiSTS19yfyEzb5Wx36apoKx3dz/DSezrhdSJEoDrV5cFo6",
-	"qCnsa7Vch8VmSYTpINufgM9xiKmtHaZwnR6Wsutze6ndBJi2Wrksd8IoBS+9aOVjiadYAJIkAh+xRLpg",
-	"Mq23u0R8ezkunHfXGYjkQKFdO5W0WUI0oWOJIjxHcx3JQcLNMrFAhkiAfMhGqrEBTpzlT4ll0rBX/Nv1",
-	"9QUyDZDH/MKp14WmrN+YkESGTtvo9WC/OosiiTTulbs21Rs0likw6Ou1pv6iX6FREEqyZhH7+o0VEEtD",
-	"vROuiK5eYYfMwyH5w/ghGgcm8RKh1/e0sDjXN4QnPc0+j6Yhph8nvb5lPmkA2LyMQ6ErB2mJuoELSCcL",
-	"qDoP9jzGfXsAcHx2/RJdvjxB+y+eH6J3+++dvlUzHhEIqMcSjm91wdwSIjWQlVFMaGVCfOYlWYRmK/e0",
-	"6ycwvB2al2r8dv361VO1HKdlV0T5nT9zijev3OsrMf0JJbKQv7EQSZRVXSqWbtqDSV2wYMOhx6KlQVDJ",
-	"CDYiMtR577oJIMBLOJEmBRjIZDiRs72GSxPHF2OUKDc7P07kDO0ZTmlOjhBFlzwOeuJwKFAQsnu9RROy",
-	"e3uMTrU5yZuoD4XHYjMyZyEcsT0SCT1lwBWBVNQGXeo/0SULVUoqtLO7HtNC26vsI9NeeSX7CPQtDwtG",
-	"/ghzL2T4Y2m3iwMOIzFiHFM1C5J5LByp1ET8gWfgdKT7KtWhjb303Tb4LIFTHJ4yTzSRYV3zRlkORVel",
-	"dPLzcAc9OfckU/Lv7ewdPO31e0lJ9FL+EUM24JgOGb8d+eyehgz7/038X38+eGEAPWCOeLwYa+83BhuX",
-	"yu8oP3Gh6FmYvcFIIA9zRW7QjaUKR2h3uDPcuTEAm7ZDMz1ZfSRAounc1AnNbuFPAsVYzgZ6yn0UEd8P",
-	"QS05TCiExAMqNH7Ym4fHMfZmgPb0/krZCvf390Osv9a622fF6NX45OzN1dlgb7gznMkoLOB2b5G+yrU1",
-	"3Un3RHbNnki/Z7lJ76i3b3d6lBJ6fp0bGLbDkeIzd4Wtl1uQ9am41LeBhS3p2ivSKc1W85Rt82T8orDl",
-	"aLcVtfVMIdcWzXv/AHkchtnOjz7VbqZRybC3s2NvREqg0mwTxaF1qdHvwqxZ82uda28GCRMXldfBJJ4H",
-	"Qpi9bjZVVN7sedYtkGqvVHzo9w4Wym2B8782lr/CQh0q/B376QlDI9fu9yHXW6rQiHHyB/hGsP3vQ7CX",
-	"jE+J74OexmffyzRqFFZ83+ATAs4ZH5Yyo94pTXPiu2LuwX5EaDkd2bT1/uF9v2fZn4nFUiir1I1vheou",
-	"3errvVdjLoSTu91Red1mlzhLYSWNpUoxi6TnSh3AUR2mX3ot5jv3TORNRgvfuvfQX+f58gvr1usj2Oxh",
-	"fY5ETe1GWLpZtTYvKNfqGKsA7WKf6JC2Q9rHQNqvAbR1jy7Abenj9SB39KVWantoBcNmGSYWvkF1CRTP",
-	"twPE1UrhxpC2KZKtglzLzdih14+CXgc7B9+HVNd5dRP8dDvrHpvaT8AS6g//TXmtIwY3w9tVF80pk4kI",
-	"Zbx5xZyVfCP8O+ONxz1rAPxadftdL6M7xOv42l8ZQeqBu/b6uPFCZGsUcf9gQ9NC+cQ5XrdYfuTFsvON",
-	"HFtZHi9whw5zO8z9q66RG9y6gLu8cBxFbAC+oy/ul32svmRe+Fs6rZB5dWB2v6fkqy6X3Vi25gLZdaM/",
-	"N1uHYN06uVsnP9Y6uSEQt4q55smN+K5+XWU7UDWjdWz327JdfUzz65DdzBe6TNFx3R+G60oLW1uG3RrT",
-	"NW+dWIPoNrymvg0cb0px7ZsyHpPhGvzagOA6zdUhVsdtO277aNy2FoNbxdfNKG1LNtsx2W/NZL8Oi+0I",
-	"bEdgfygCu13uWuetWynOtsPcTenqI1PVrdZhO1jqWGrHUr9pBXYzIK28YHI1klojzE0s9U11lI6lPjJL",
-	"rb6udiss1T3/XT7oaOpflabWPXq78Dr6Unuj71esrVaDflXUrb99+KsS1RpGdfXUDpk6ptrVU9tjaeWm",
-	"07wVttbejxboH8pfE2U3vez0yKD7FW82uWzbwXAHwx0Mf9urTU34tjV4Xr+K0KKA0BUPvmXxYPuFg65m",
-	"0NUMfpiawfbKBWV6u3GZYDmubkJUH7EysLWqQAc7HRPtmOg3KwhsBpTF34la72BVqYcGdLwqjdLRzkem",
-	"naVfsNsK76xNepcAOt751wDUphfGOoBWVGArxdny5+8f+r2YCen6TUHQv0uEqRMtXWBpHikFrHmPLwj5",
-	"d+bPt8YEy5hQfluw/fHlCjDtfsWxF+CP/q1uCz9V63Wo06HOd446zQhjQr01yKxK5kZfyr8B+mDwKQTp",
-	"eCX7qf5cILwUoEzLCkCtxucqv03axIEWYIL9lcFmTOhir1vy/UhYYaKu5OsL+chq9a1lMV9ZwX2tgH98",
-	"brGoxNVxjQ7vOrz7jldki7jSChKZUbRCBszyH5Y4Go30j+fMmJBHz3d2zG9i20GX/4CjYz/W/pBFaYv3",
-	"ob9aV8UD4vX+TO2vTZ8NNyNtl7VLl+t06RDV+Y6SVfp21Btt12UveHj/8P8BAAD//w==",
+	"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",
+	"Ocpue8X2iUH3G96ndfG2g+EOhjsY/r4Xapvw7Qngee3migq4bt5Y4fpJuq6pomuq6JoquqaKrqlit00V",
+	"tJZ32ElDRWHazfPULVLUXXr6e6and5+a7rLSXVb6h8lK7y4hXfbQt05Er8bVbVIhT5h73lneuYOdLtfR",
+	"5Tq+W8p5O6Bs8FRHXxt+1eRxWRZj87RF82+odMmLLnnRJS+65EWXvNht8qLw2eR0V6kL+7sisVz7PZRp",
+	"gr40Q4OvfVVapUtiPHESo8j+3WQxaofehRNdFuOP4Z43/aySw20XFdhKEbf8+c1jvxcz4YDNEw5YgkCY",
+	"OtHSBZbmkZLCGo8ahPwr8xc784fLmFD+TS3ltz/WgGnvG669BH88zREDP1XudajToc4zR51mhDGq3hpk",
+	"1nXmRl+Lf9o8gA8hSMcPF57qzwXCKwHKjKwA1Hr+XJmuRh9oCSaYbSzBhE73ugTij4QVRutKsr7UH1mv",
+	"WrJK5ysR3LdS+Kf3LZYVTDpfo8O7Du+ecUS2zFdaK1+nVtEbMmCW//zq0Wikf2J6zoQ8ejMejzV02UWr",
+	"6Pq+oTKA7zEJ9a8y6+5Wigi9ByoZX9gqwdKSCgGTYaoeRP4r4vqnll2dRPX+0vWnKl6edfertpuz4a0x",
+	"7neLbTalg1TnW4PXmduR27RTlyXu8ebxfwMAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

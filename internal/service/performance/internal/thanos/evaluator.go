@@ -29,18 +29,18 @@ type Query struct {
 // Window bounds evaluation and source verification. Clamp Step to IntervalFloor
 // and mark coverage degraded when ACM's floor has risen since job creation.
 type Window struct {
-	Start, End                        time.Time
-	Step, IntervalFloor, MaxInputSkew time.Duration
+	Start, End          time.Time
+	Step, IntervalFloor time.Duration
 }
 
 type EvaluatedSample struct {
 	Object       pm.MeasuredResource
 	DefinitionID uuid.UUID
-	// SampleTime comes from the verified input samples used to compute Value.
-	SampleTime time.Time
-	Value      float64
-	Dimensions map[string]string
-	IsSuspect  bool
+	// EvaluationTime is the query_range step timestamp, including for multi-input recipes.
+	EvaluationTime time.Time
+	Value          float64
+	Dimensions     map[string]string
+	IsSuspect      bool
 }
 
 // Missing identifies unavailable coverage even on a cold start. A nil
@@ -66,34 +66,8 @@ type Result struct {
 	Health      Health
 }
 
-// Evaluator returns verified source times, dimensional values and partial or
-// unavailable coverage. Empty query sets issue no request. A synthetic
-// query_range evaluation time cannot establish a source timestamp.
+// Evaluator returns the values and coverage at each evaluation step.
+// An empty query set issues no request.
 type Evaluator interface {
 	Evaluate(context.Context, []Query, Window) (Result, error)
-}
-
-// VerifiedSampleTime returns the oldest contributing sample if every required
-// input has an observed timestamp within the allowed skew. Callers must supply
-// one timestamp for every operand, using the zero time for a missing input.
-func VerifiedSampleTime(inputs []time.Time, maxSkew time.Duration) (time.Time, bool) {
-	if len(inputs) == 0 || maxSkew < 0 {
-		return time.Time{}, false
-	}
-	oldest, newest := inputs[0], inputs[0]
-	for _, t := range inputs {
-		if t.IsZero() {
-			return time.Time{}, false
-		}
-		if t.Before(oldest) {
-			oldest = t
-		}
-		if t.After(newest) {
-			newest = t
-		}
-	}
-	if newest.Sub(oldest) > maxSkew {
-		return time.Time{}, false
-	}
-	return oldest, true
 }

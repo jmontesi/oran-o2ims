@@ -9,6 +9,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	commonapi "github.com/openshift-kni/oran-o2ims/internal/service/common/api"
@@ -16,9 +17,7 @@ import (
 	commonserver "github.com/openshift-kni/oran-o2ims/internal/service/common/server"
 	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
-	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/alarms"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
-	notifierprovider "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/notifier_provider"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/pmdictionary"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/reporter"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/resolver"
@@ -28,19 +27,21 @@ import (
 
 const CurrentVersion = "2.3.0"
 
+// DefaultRetentionPeriod is the configured retention in days seeded by the baseline.
+const DefaultRetentionPeriod = 7
+
 // PerformanceServerConfig supplies the collaborators for each workstream.
 // During scaffolding, unimplemented operations need no external connections.
 type PerformanceServerConfig struct {
 	svcutils.CommonServerConfig
-	Query          serviceconfig.Config
-	GlobalCloudID  string
-	Repository     repo.Repository
-	Catalog        pmdictionary.Catalog
-	Resolver       resolver.ScopeResolver
-	Evaluator      thanos.Evaluator
-	Reporter       reporter.Reporter
-	StreamProducer notifierprovider.StreamProducer
-	AlarmReporter  alarms.AlarmReporter
+	Query              serviceconfig.Config
+	CollectionInterval func(context.Context) (time.Duration, error)
+	GlobalCloudID      string
+	Repository         repo.Repository
+	Catalog            pmdictionary.Catalog
+	Resolver           resolver.ScopeResolver
+	Evaluator          thanos.Evaluator
+	Reporter           reporter.Reporter
 }
 
 type PerformanceServer struct {
@@ -55,6 +56,7 @@ func NewPerformanceServer(config *PerformanceServerConfig) *PerformanceServer {
 
 // Register installs the generated strict routes with the shared service middleware.
 func (s *PerformanceServer) Register(mux *http.ServeMux, mws []middleware.Middleware) {
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	strict := pm.NewStrictHandlerWithOptions(s, nil, pm.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  middleware.GetOranReqErrFunc(),
 		ResponseErrorHandlerFunc: middleware.GetOranRespErrFunc(),
@@ -104,14 +106,6 @@ func (s *PerformanceServer) ResumeMeasurementJob(context.Context, pm.ResumeMeasu
 
 func (s *PerformanceServer) SuspendMeasurementJob(context.Context, pm.SuspendMeasurementJobRequestObject) (pm.SuspendMeasurementJobResponseObject, error) {
 	return pm.SuspendMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) ListDictionaries(context.Context, pm.ListDictionariesRequestObject) (pm.ListDictionariesResponseObject, error) {
-	return pm.ListDictionaries501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) GetDictionary(context.Context, pm.GetDictionaryRequestObject) (pm.GetDictionaryResponseObject, error) {
-	return pm.GetDictionary501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
 }
 
 func (s *PerformanceServer) GetServiceConfiguration(context.Context, pm.GetServiceConfigurationRequestObject) (pm.GetServiceConfigurationResponseObject, error) {

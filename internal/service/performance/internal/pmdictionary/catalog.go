@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	common "github.com/openshift-kni/oran-o2ims/internal/service/common/api/generated"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
@@ -28,7 +29,7 @@ type Mapping struct {
 }
 
 type Entry struct {
-	Definition pm.MeasurementDefinition
+	Definition common.MeasurementDefinition
 	Mapping    Mapping
 }
 
@@ -51,9 +52,10 @@ type Availability struct {
 // Catalog reads the shipped definitions. Live checks consult both ACM allowlist
 // ConfigMaps and series presence in Thanos. They never depend on /api/v1/metadata.
 type Catalog interface {
-	ListDictionaries(context.Context) ([]pm.PerformanceDictionary, error)
-	GetDictionary(context.Context, uuid.UUID) (pm.PerformanceDictionary, error)
-	ListDefinitions(ctx context.Context, dictionaryID uuid.UUID) ([]pm.MeasurementDefinition, error)
+	ListDictionaries(context.Context) ([]common.PerformanceDictionary, error)
+	GetDictionary(context.Context, uuid.UUID) (common.PerformanceDictionary, error)
+	GetDictionaryForType(ctx context.Context, class common.ObjectClass, typeID uuid.UUID) (common.PerformanceDictionary, error)
+	ListDefinitions(ctx context.Context, dictionaryID uuid.UUID) ([]common.MeasurementDefinition, error)
 	Lookup(ctx context.Context, definitionID uuid.UUID) (Entry, error)
 	Select(context.Context, pm.MeasurementSelectionCriteria) ([]Entry, error)
 	CheckAvailability(ctx context.Context, entry Entry, collectingCluster string, from, until time.Time) (Availability, error)

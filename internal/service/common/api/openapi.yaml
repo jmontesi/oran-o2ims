@@ -220,6 +220,61 @@ components:
       - status
       - detail
 
+    ObjectClass:
+      type: string
+      enum:
+      - oran.o2ims.cluster.NodeCluster
+      - oran.o2ims.cluster.ClusterResource
+      - oran.o2ims.resource.Resource
+
+    MeasurementDefinition:
+      type: object
+      required:
+      - performanceMeasureDefinitionId
+      - performanceMeasureId
+      - measurementName
+      - measureObjectClass
+      properties:
+        performanceMeasureDefinitionId:
+          type: string
+          format: uuid
+        performanceMeasureId:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        measurementName:
+          type: string
+        collectionMethod:
+          type: string
+        measurementUnit:
+          type: string
+        measureObjectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        description:
+          type: string
+
+    PerformanceDictionary:
+      type: object
+      required:
+      - performanceDictionaryId
+      - objectTypeId
+      - measureObjectClass
+      - performanceMeasureDefinitions
+      properties:
+        performanceDictionaryId:
+          type: string
+          format: uuid
+        objectTypeId:
+          type: string
+          format: uuid
+        measureObjectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        performanceMeasureDefinitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementDefinition"
+
     AlarmDictionary:
       description: Information about an alarm dictionary.
       type: object

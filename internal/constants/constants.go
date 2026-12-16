@@ -55,6 +55,11 @@ const (
 	NodeClusterTypesPath      = "/nodeClusterTypes"
 	NodeClustersPath          = "/nodeClusters"
 
+	// Performance API paths
+	MeasurementJobsPath                 = "/measurementJobs"
+	PerformanceSubscriptionsPath        = "/performanceSubscriptions"
+	PerformanceServiceConfigurationPath = "/performanceServiceConfiguration"
+
 	// Monitoring/Alarms API paths
 	AlarmsPath = "/alarms"
 )

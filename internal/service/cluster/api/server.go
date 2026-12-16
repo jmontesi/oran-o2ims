@@ -638,3 +638,15 @@ func (r *ClusterServer) GetAlarmDictionary(ctx context.Context, request api.GetA
 
 	return api.GetAlarmDictionary200JSONResponse(*dict), nil
 }
+
+func (r *ClusterServer) GetNodeClusterTypePerformanceDictionary(context.Context, api.GetNodeClusterTypePerformanceDictionaryRequestObject) (api.GetNodeClusterTypePerformanceDictionaryResponseObject, error) {
+	return api.GetNodeClusterTypePerformanceDictionary501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "Performance dictionary discovery is not yet implemented."}, nil
+}
+
+func (r *ClusterServer) GetClusterResourceTypePerformanceDictionary(context.Context, api.GetClusterResourceTypePerformanceDictionaryRequestObject) (api.GetClusterResourceTypePerformanceDictionaryResponseObject, error) {
+	return api.GetClusterResourceTypePerformanceDictionary501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "Performance dictionary discovery is not yet implemented."}, nil
+}
+
+func (r *ClusterServer) GetPerformanceDictionary(context.Context, api.GetPerformanceDictionaryRequestObject) (api.GetPerformanceDictionaryResponseObject, error) {
+	return api.GetPerformanceDictionary501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "Performance dictionary discovery is not yet implemented."}, nil
+}

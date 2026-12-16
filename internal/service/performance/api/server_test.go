@@ -33,11 +33,19 @@ func TestPerformanceRoutes(t *testing.T) {
 	if err := spec.Validate(t.Context(), openapi3.EnableSchemaFormatValidation(), openapi3.EnableExamplesValidation()); err != nil {
 		t.Fatal(err)
 	}
+	if spec.Paths.Find(constants.O2IMSPerformanceBaseURL+"/performanceDictionaries") != nil || spec.Paths.Find(constants.O2IMSPerformanceBaseURL+"/performanceDictionaries/{id}") != nil {
+		t.Fatal("performance dictionary discovery belongs to the inventory and cluster APIs")
+	}
 	server := api.NewPerformanceServer(&api.PerformanceServerConfig{Repository: mockrepo.NewMockRepository(gomock.NewController(t))})
 	mux := http.NewServeMux()
 	server.Register(mux, []middleware.Middleware{middleware.OpenAPIValidation(spec)})
 	router := commonserver.WrapHandler(mux, api.CurrentVersion, constants.O2IMSPerformanceBaseURL, constants.O2IMSPerformanceAPIPath)
 
+	health := httptest.NewRecorder()
+	router.ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if health.Code != http.StatusOK {
+		t.Fatalf("health status %d", health.Code)
+	}
 	const id = "/5f0e60cb-b20f-4193-8fa4-da1c7c54b33a"
 	const sub = `{"reportDeliveryMechanism":"NOTIFICATION","subscriptionCriteria":{},"measurementReportingFrequency":{"subscriptionMode":"SAMPLE"},"callback":"https://smo.example.test/reports"}`
 	const stream = `{"reportDeliveryMechanism":"STREAM","subscriptionCriteria":{},"measurementReportingFrequency":{"subscriptionMode":"SAMPLE"}}`
@@ -48,26 +56,26 @@ func TestPerformanceRoutes(t *testing.T) {
 		{"GET", "/api_versions", "", 200},
 		{"GET", "/v2/api_versions", "", 200},
 		{"GET", "/v2/measurementJobs?filter=(eq,state,ACTIVE)&nextpage_opaque_marker=p2", "", 501},
-		{"POST", "/v2/measurementJobs", `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"memoryUsed"}}`, 501},
-		{"GET", "/v2/measurementJobs" + id, "", 501},
-		{"PATCH", "/v2/measurementJobs" + id, `{"collectionInterval":600}`, 501},
-		{"DELETE", "/v2/measurementJobs" + id, "", 501},
-		{"POST", "/v2/measurementJobs" + id + "/suspend", "", 501},
-		{"POST", "/v2/measurementJobs" + id + "/resume", "", 501},
-		{"GET", "/v2/performanceServiceConfiguration", "", 501},
-		{"PUT", "/v2/performanceServiceConfiguration", `{"retentionPeriod":7}`, 501},
-		{"PATCH", "/v2/performanceServiceConfiguration", `{"extensions":null}`, 501},
-		{"GET", "/v2/performanceSubscriptions", "", 501},
-		{"POST", "/v2/performanceSubscriptions", sub, 501},
-		{"POST", "/v2/performanceSubscriptions", stream, 501},
-		{"POST", "/v2/performanceSubscriptions", strings.Replace(sub, "NOTIFICATION", "FILE", 1), 400},
-		{"PATCH", "/v2/performanceSubscriptions" + id, `{"reportDeliveryMechanism":"FILE"}`, 400},
-		{"GET", "/v2/performanceSubscriptions" + id, "", 501},
-		{"PATCH", "/v2/performanceSubscriptions" + id, `{}`, 501},
-		{"DELETE", "/v2/performanceSubscriptions" + id, "", 501},
-		{"GET", "/v2/performanceDictionaries", "", 501},
-		{"GET", "/v2/performanceDictionaries" + id, "", 501},
-		{"POST", "/v2/performanceDictionaries", "", 405},
+		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath, `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"memoryUsed"}}`, 501},
+		{"GET", constants.APIVersionV2 + constants.MeasurementJobsPath + id, "", 501},
+		{"PATCH", constants.APIVersionV2 + constants.MeasurementJobsPath + id, `{"collectionInterval":600}`, 501},
+		{"DELETE", constants.APIVersionV2 + constants.MeasurementJobsPath + id, "", 501},
+		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath + id + "/suspend", "", 501},
+		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath + id + "/resume", "", 501},
+		{"GET", constants.APIVersionV2 + constants.PerformanceServiceConfigurationPath, "", 501},
+		{"PUT", constants.APIVersionV2 + constants.PerformanceServiceConfigurationPath, `{"retentionPeriod":7}`, 501},
+		{"PATCH", constants.APIVersionV2 + constants.PerformanceServiceConfigurationPath, `{"extensions":null}`, 501},
+		{"GET", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, "", 501},
+		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, sub, 501},
+		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, stream, 400},
+		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(sub, "NOTIFICATION", "FILE", 1), 400},
+		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{"reportDeliveryMechanism":"FILE"}`, 400},
+		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{"reportDeliveryMechanism":"STREAM"}`, 400},
+		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(sub, "NOTIFICATION", "STREAM", 1), 400},
+		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(stream, "STREAM", "NOTIFICATION", 1), 400},
+		{"GET", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, "", 501},
+		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{}`, 501},
+		{"DELETE", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, "", 501},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, constants.O2IMSPerformanceAPIPath+tc.path, strings.NewReader(tc.body))

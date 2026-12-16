@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package cmd
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -20,10 +19,7 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig"
 )
 
-const (
-	querierFlag  = "thanos-querier-url"
-	intervalFlag = "collection-interval-floor"
-)
+const querierFlag = "thanos-querier-url"
 
 func newServeCommand(config *api.PerformanceServerConfig) *cobra.Command {
 	cmd, err := servercmd.NewServeCommand(servercmd.ServeOptions{
@@ -31,23 +27,18 @@ func newServeCommand(config *api.PerformanceServerConfig) *cobra.Command {
 		Serve: func() error { return performance.Serve(config) },
 		ExtraFlags: func(cmd *cobra.Command) error {
 			cmd.Flags().StringVar(&config.GlobalCloudID, server.GlobalCloudIDFlagName, constants.DefaultOCloudID, "Global O-Cloud identifier for performance reports")
+			cmd.Flags().StringVar(&config.Query.MCOName, "mco-name", "observability", "Name of the hub MultiClusterObservability resource")
 			cmd.Flags().StringVar(&config.Query.ThanosQuerierURL, querierFlag, serviceconfig.DefaultQuerierURL, "ACM Thanos Querier URL (PERFORMANCE_THANOS_QUERIER_URL)")
-			cmd.Flags().DurationVar(&config.Query.CollectionIntervalFloor, intervalFlag, serviceconfig.DefaultIntervalFloor, "Effective ACM collection interval (PERFORMANCE_COLLECTION_INTERVAL_FLOOR)")
 			return nil
 		},
 	})
 	if err != nil {
 		panic(err)
 	}
-	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
-		for flag, env := range map[string]string{querierFlag: "PERFORMANCE_THANOS_QUERIER_URL", intervalFlag: "PERFORMANCE_COLLECTION_INTERVAL_FLOOR"} {
-			if value, ok := os.LookupEnv(env); ok && !cmd.Flags().Changed(flag) {
-				if err := cmd.Flags().Set(flag, value); err != nil {
-					return fmt.Errorf("invalid %s: %w", env, err)
-				}
-			}
+	cmd.PreRun = func(cmd *cobra.Command, _ []string) {
+		if endpoint, ok := os.LookupEnv("PERFORMANCE_THANOS_QUERIER_URL"); ok && !cmd.Flags().Changed(querierFlag) {
+			config.Query.ThanosQuerierURL = endpoint
 		}
-		return nil
 	}
 	return cmd
 }

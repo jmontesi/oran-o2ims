@@ -843,3 +843,11 @@ func (r *ResourceServer) GetOCloudSite(ctx context.Context, request api.GetOClou
 	object := models.OCloudSiteToModel(record, poolIDs)
 	return api.GetOCloudSite200JSONResponse(object), nil
 }
+
+func (r *ResourceServer) GetResourceTypePerformanceDictionary(context.Context, api.GetResourceTypePerformanceDictionaryRequestObject) (api.GetResourceTypePerformanceDictionaryResponseObject, error) {
+	return api.GetResourceTypePerformanceDictionary501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "Performance dictionary discovery is not yet implemented."}, nil
+}
+
+func (r *ResourceServer) GetPerformanceDictionary(context.Context, api.GetPerformanceDictionaryRequestObject) (api.GetPerformanceDictionaryResponseObject, error) {
+	return api.GetPerformanceDictionary501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "Performance dictionary discovery is not yet implemented."}, nil
+}

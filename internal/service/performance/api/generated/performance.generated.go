@@ -124,27 +124,6 @@ func (e MeasurementValueExtensions1UnavailableScope) Valid() bool {
 	}
 }
 
-// Defines values for ObjectClass.
-const (
-	OranO2ImsClusterClusterResource ObjectClass = "oran.o2ims.cluster.ClusterResource"
-	OranO2ImsClusterNodeCluster     ObjectClass = "oran.o2ims.cluster.NodeCluster"
-	OranO2ImsResourceResource       ObjectClass = "oran.o2ims.resource.Resource"
-)
-
-// Valid indicates whether the value is a known member of the ObjectClass enum.
-func (e ObjectClass) Valid() bool {
-	switch e {
-	case OranO2ImsClusterClusterResource:
-		return true
-	case OranO2ImsClusterNodeCluster:
-		return true
-	case OranO2ImsResourceResource:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for PerformanceReportingFrequencySubscriptionMode.
 const (
 	ONCHANGE      PerformanceReportingFrequencySubscriptionMode = "ON_CHANGE"
@@ -166,48 +145,15 @@ func (e PerformanceReportingFrequencySubscriptionMode) Valid() bool {
 	}
 }
 
-// Defines values for PerformanceSubscriptionData0ReportDeliveryMechanism.
-const (
-	PerformanceSubscriptionData0ReportDeliveryMechanismSTREAM PerformanceSubscriptionData0ReportDeliveryMechanism = "STREAM"
-)
-
-// Valid indicates whether the value is a known member of the PerformanceSubscriptionData0ReportDeliveryMechanism enum.
-func (e PerformanceSubscriptionData0ReportDeliveryMechanism) Valid() bool {
-	switch e {
-	case PerformanceSubscriptionData0ReportDeliveryMechanismSTREAM:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PerformanceSubscriptionInfo0ReportDeliveryMechanism.
-const (
-	PerformanceSubscriptionInfo0ReportDeliveryMechanismSTREAM PerformanceSubscriptionInfo0ReportDeliveryMechanism = "STREAM"
-)
-
-// Valid indicates whether the value is a known member of the PerformanceSubscriptionInfo0ReportDeliveryMechanism enum.
-func (e PerformanceSubscriptionInfo0ReportDeliveryMechanism) Valid() bool {
-	switch e {
-	case PerformanceSubscriptionInfo0ReportDeliveryMechanismSTREAM:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ReportDeliveryMechanism.
 const (
-	ReportDeliveryMechanismNOTIFICATION ReportDeliveryMechanism = "NOTIFICATION"
-	ReportDeliveryMechanismSTREAM       ReportDeliveryMechanism = "STREAM"
+	NOTIFICATION ReportDeliveryMechanism = "NOTIFICATION"
 )
 
 // Valid indicates whether the value is a known member of the ReportDeliveryMechanism enum.
 func (e ReportDeliveryMechanism) Valid() bool {
 	switch e {
-	case ReportDeliveryMechanismNOTIFICATION:
-		return true
-	case ReportDeliveryMechanismSTREAM:
+	case NOTIFICATION:
 		return true
 	default:
 		return false
@@ -243,17 +189,6 @@ type MeasuredResource struct {
 	ObjectTypeId   openapi_types.UUID                    `json:"objectTypeId"`
 	ResourceId     nullable.Nullable[openapi_types.UUID] `json:"resourceId,omitempty"`
 	ResourceTypeId nullable.Nullable[openapi_types.UUID] `json:"resourceTypeId,omitempty"`
-}
-
-// MeasurementDefinition defines model for MeasurementDefinition.
-type MeasurementDefinition struct {
-	CollectionMethod               *string            `json:"collectionMethod,omitempty"`
-	Description                    *string            `json:"description,omitempty"`
-	MeasureObjectClass             ObjectClass        `json:"measureObjectClass"`
-	MeasurementName                string             `json:"measurementName"`
-	MeasurementUnit                *string            `json:"measurementUnit,omitempty"`
-	PerformanceMeasureDefinitionId openapi_types.UUID `json:"performanceMeasureDefinitionId"`
-	PerformanceMeasureId           int64              `json:"performanceMeasureId"`
 }
 
 // MeasurementJob defines model for MeasurementJob.
@@ -315,12 +250,12 @@ type MeasurementJobUpdate struct {
 // MeasurementSelectionCriteria Dictionary selectors such as measurementGroup and measurementName.
 type MeasurementSelectionCriteria map[string]string
 
-// MeasurementValue A verified sample, or an explicit DATA_UNAVAILABLE indicator when no source value or time exists.
+// MeasurementValue A value at the evaluation instant, or a DATA_UNAVAILABLE indicator for missing coverage.
 type MeasurementValue struct {
 	Extensions *MeasurementValueExtensions `json:"extensions,omitempty"`
 	IsSuspect  bool                        `json:"isSuspect"`
 
-	// MeasurementCollectionTime Verified source sample timestamp.
+	// MeasurementCollectionTime Evaluation instant of the Thanos range query.
 	MeasurementCollectionTime *time.Time `json:"measurementCollectionTime,omitempty"`
 	PerformanceMeasureName    *string    `json:"performanceMeasureName,omitempty"`
 	PerformanceMeasurementId  *int64     `json:"performanceMeasurementId,omitempty"`
@@ -378,15 +313,7 @@ type MeasurementValueExtensions1UnavailableScope string
 type MeasurementValueExtensions2 = any
 
 // ObjectClass defines model for ObjectClass.
-type ObjectClass string
-
-// PerformanceDictionary defines model for PerformanceDictionary.
-type PerformanceDictionary struct {
-	MeasureObjectClass            ObjectClass             `json:"measureObjectClass"`
-	ObjectTypeId                  openapi_types.UUID      `json:"objectTypeId"`
-	PerformanceDictionaryId       openapi_types.UUID      `json:"performanceDictionaryId"`
-	PerformanceMeasureDefinitions []MeasurementDefinition `json:"performanceMeasureDefinitions"`
-}
+type ObjectClass = externalRef0.ObjectClass
 
 // PerformanceMeasurementReport defines model for PerformanceMeasurementReport.
 type PerformanceMeasurementReport struct {
@@ -438,7 +365,7 @@ type PerformanceSubscriptionCriteria struct {
 // PerformanceSubscriptionData defines model for PerformanceSubscriptionData.
 type PerformanceSubscriptionData struct {
 	// Callback SMO webhook address for NOTIFICATION delivery.
-	Callback                          *string                       `json:"callback,omitempty"`
+	Callback                          string                        `json:"callback"`
 	ConsumerPerformanceSubscriptionId *string                       `json:"consumerPerformanceSubscriptionId,omitempty"`
 	Extensions                        *map[string]any               `json:"extensions,omitempty"`
 	MeasurementReportingFrequency     PerformanceReportingFrequency `json:"measurementReportingFrequency"`
@@ -446,24 +373,12 @@ type PerformanceSubscriptionData struct {
 
 	// SubscriptionCriteria Intersect the supplied job, type, object and measurement definition criteria.
 	SubscriptionCriteria PerformanceSubscriptionCriteria `json:"subscriptionCriteria"`
-	union                json.RawMessage
 }
-
-// PerformanceSubscriptionData0 defines model for PerformanceSubscriptionData.0.
-type PerformanceSubscriptionData0 struct {
-	ReportDeliveryMechanism *PerformanceSubscriptionData0ReportDeliveryMechanism `json:"reportDeliveryMechanism,omitempty"`
-}
-
-// PerformanceSubscriptionData0ReportDeliveryMechanism defines model for PerformanceSubscriptionData.0.ReportDeliveryMechanism.
-type PerformanceSubscriptionData0ReportDeliveryMechanism string
-
-// PerformanceSubscriptionData1 defines model for PerformanceSubscriptionData.1.
-type PerformanceSubscriptionData1 = any
 
 // PerformanceSubscriptionInfo defines model for PerformanceSubscriptionInfo.
 type PerformanceSubscriptionInfo struct {
 	// Callback SMO webhook address for NOTIFICATION delivery.
-	Callback                          *string                       `json:"callback,omitempty"`
+	Callback                          string                        `json:"callback"`
 	ConsumerPerformanceSubscriptionId *string                       `json:"consumerPerformanceSubscriptionId,omitempty"`
 	Extensions                        *map[string]any               `json:"extensions,omitempty"`
 	MeasurementReportingFrequency     PerformanceReportingFrequency `json:"measurementReportingFrequency"`
@@ -472,19 +387,7 @@ type PerformanceSubscriptionInfo struct {
 
 	// SubscriptionCriteria Intersect the supplied job, type, object and measurement definition criteria.
 	SubscriptionCriteria PerformanceSubscriptionCriteria `json:"subscriptionCriteria"`
-	union                json.RawMessage
 }
-
-// PerformanceSubscriptionInfo0 defines model for PerformanceSubscriptionInfo.0.
-type PerformanceSubscriptionInfo0 struct {
-	ReportDeliveryMechanism *PerformanceSubscriptionInfo0ReportDeliveryMechanism `json:"reportDeliveryMechanism,omitempty"`
-}
-
-// PerformanceSubscriptionInfo0ReportDeliveryMechanism defines model for PerformanceSubscriptionInfo.0.ReportDeliveryMechanism.
-type PerformanceSubscriptionInfo0ReportDeliveryMechanism string
-
-// PerformanceSubscriptionInfo1 defines model for PerformanceSubscriptionInfo.1.
-type PerformanceSubscriptionInfo1 = any
 
 // PerformanceSubscriptionUpdate defines model for PerformanceSubscriptionUpdate.
 type PerformanceSubscriptionUpdate struct {
@@ -699,144 +602,6 @@ type GetMeasurementJobParams struct {
 type PatchMeasurementJobParams struct {
 	// IfMatch Apply only if the entity tag matches.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// ListDictionariesParams defines parameters for ListDictionaries.
-type ListDictionariesParams struct {
-	// Filter Search criteria.
-	//
-	// Contains one or more search criteria, separated by semicolons. Each search criteria is a
-	// tuple containing an operator, a field reference and one or more values. The operator can
-	// be any of the following strings:
-	//
-	// | Operator | Meaning                                                     |
-	// |----------|-------------------------------------------------------------|
-	// | `cont`   | Matches if the field contains the value                     |
-	// | `eq`     | Matches if the field is equal to the value                  |
-	// | `gt`     | Matches if the field is greater than the value              |
-	// | `gte`    | Matches if the field is greater than or equal to the value  |
-	// | `in`     | Matches if the field is one of the values                   |
-	// | `lt`     | Matches if the field is less than the value                 |
-	// | `lte`    | Matches if the field is less than or equal to the the value |
-	// | `ncont`  | Matches if the field does not contain the value             |
-	// | `neq`    | Matches if the field is not equal to the value              |
-	// | `nin`    | Matches if the field is not one of the values               |
-	//
-	// The field reference is the name of one of the fields of the object, or a sequence of
-	// name of fields separated by slashes. For example, to use the `country` sub-field inside
-	// the `extensions` field:
-	//
-	// ```
-	// filter=(eq,extensions/country,EQ)
-	// ```
-	//
-	// The values are the arguments of the operator. For example, the `eq` operator compares
-	// checks if the value of the field is equal to the value.
-	//
-	// The `in` and `nin` operators support multiple values. For example, to check if the `country`
-	// sub-field inside the `extensions` field is either `ES` or `US:
-	//
-	// ```
-	// filter=(in,extensions/country,ES,US)
-	// ```
-	//
-	// When values contain commas, slashes or spaces they need to be surrounded by single quotes.
-	// For example, to check if the `name` field is the string `my cluster`:
-	//
-	// ```
-	// filter=(eq,name,'my cluster')
-	// ```
-	//
-	// When multiple criteria separated by semicolons are used, all of them must match for the
-	// complete condition to match. For example, the following will check if the `name` is
-	// `my cluster` *and* the `country` extension is `ES`:
-	//
-	// ```
-	// filter=(eq,name,'my cluster');(eq,extensions/country,ES)
-	// ```
-	//
-	// When this parameter isn't used all the results will be returned.
-	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
-
-	// AllFields This URI query parameter requests that all complex attributes are included in the response.
-	//
-	// ```
-	// all_fields
-	// ```
-	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
-
-	// Fields Comma separated list of field references to include in the result.
-	//
-	// Each field reference is a field name, or a sequence of field names separated by slashes. For
-	// example, to get the `name` field and the `country` subfield of the `extensions` field:
-	//
-	// ```
-	// fields=name,extensions/country
-	// ```
-	//
-	// When this parameter isn't used all the fields will be returned.
-	Fields *externalRef0.Fields `form:"fields,omitempty" json:"fields,omitempty"`
-
-	// ExcludeFields Comma separated list of field references to exclude from the result.
-	//
-	// Each field reference is a field name, or a sequence of field names separated by slashes. For
-	// example, to exclude the `country` subfield of the `extensions` field:
-	//
-	// ```
-	// exclude_fields=extensions/country
-	// ```
-	//
-	// When this parameter isn't used no field will be excluded.
-	//
-	// Fields in this list will be excluded even if they are explicitly included using the
-	// `fields` parameter.
-	ExcludeFields *externalRef0.ExcludeFields `form:"exclude_fields,omitempty" json:"exclude_fields,omitempty"`
-
-	// ExcludeDefault Exclude attributes normally returned by default.
-	ExcludeDefault *ExcludeDefault `form:"exclude_default,omitempty" json:"exclude_default,omitempty"`
-
-	// NextpageOpaqueMarker Opaque continuation token supplied in the previous Link header.
-	NextpageOpaqueMarker *NextPage `form:"nextpage_opaque_marker,omitempty" json:"nextpage_opaque_marker,omitempty"`
-}
-
-// GetDictionaryParams defines parameters for GetDictionary.
-type GetDictionaryParams struct {
-	// AllFields This URI query parameter requests that all complex attributes are included in the response.
-	//
-	// ```
-	// all_fields
-	// ```
-	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
-
-	// Fields Comma separated list of field references to include in the result.
-	//
-	// Each field reference is a field name, or a sequence of field names separated by slashes. For
-	// example, to get the `name` field and the `country` subfield of the `extensions` field:
-	//
-	// ```
-	// fields=name,extensions/country
-	// ```
-	//
-	// When this parameter isn't used all the fields will be returned.
-	Fields *externalRef0.Fields `form:"fields,omitempty" json:"fields,omitempty"`
-
-	// ExcludeFields Comma separated list of field references to exclude from the result.
-	//
-	// Each field reference is a field name, or a sequence of field names separated by slashes. For
-	// example, to exclude the `country` subfield of the `extensions` field:
-	//
-	// ```
-	// exclude_fields=extensions/country
-	// ```
-	//
-	// When this parameter isn't used no field will be excluded.
-	//
-	// Fields in this list will be excluded even if they are explicitly included using the
-	// `fields` parameter.
-	ExcludeFields *externalRef0.ExcludeFields `form:"exclude_fields,omitempty" json:"exclude_fields,omitempty"`
-
-	// ExcludeDefault Exclude attributes normally returned by default.
-	ExcludeDefault *ExcludeDefault `form:"exclude_default,omitempty" json:"exclude_default,omitempty"`
 }
 
 // PatchServiceConfigurationParams defines parameters for PatchServiceConfiguration.
@@ -1448,458 +1213,6 @@ func (t *MeasurementValueExtensions) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// adoptUnion reconciles PerformanceSubscriptionData's own fields with the union data b that From*
-// or Merge* just put in place of previous.
-// A property that MarshalJSON always writes, and that is unset or still holds the
-// value previous had for it, takes b's value; one the caller has set to something else
-// keeps it. Otherwise a zero value, or an earlier variant's value, would overwrite b's
-// when marshaling.
-func (t *PerformanceSubscriptionData) adoptUnion(previous, b json.RawMessage) {
-	object := make(map[string]json.RawMessage)
-	if runtime.JSONUnmarshal(b, &object) != nil {
-		return
-	}
-	held := make(map[string]json.RawMessage)
-	_ = runtime.JSONUnmarshal(previous, &held)
-	if raw, found := object["measurementReportingFrequency"]; found {
-		var old, next PerformanceReportingFrequency
-		unchanged := runtime.JSONUnmarshal(held["measurementReportingFrequency"], &old) == nil && reflect.DeepEqual(old, t.MeasurementReportingFrequency)
-		current := reflect.ValueOf(t.MeasurementReportingFrequency)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.MeasurementReportingFrequency = next
-		}
-	}
-	if raw, found := object["reportDeliveryMechanism"]; found {
-		var old, next ReportDeliveryMechanism
-		unchanged := runtime.JSONUnmarshal(held["reportDeliveryMechanism"], &old) == nil && reflect.DeepEqual(old, t.ReportDeliveryMechanism)
-		current := reflect.ValueOf(t.ReportDeliveryMechanism)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.ReportDeliveryMechanism = next
-		}
-	}
-	if raw, found := object["subscriptionCriteria"]; found {
-		var old, next PerformanceSubscriptionCriteria
-		unchanged := runtime.JSONUnmarshal(held["subscriptionCriteria"], &old) == nil && reflect.DeepEqual(old, t.SubscriptionCriteria)
-		current := reflect.ValueOf(t.SubscriptionCriteria)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.SubscriptionCriteria = next
-		}
-	}
-}
-
-// AsPerformanceSubscriptionData0 returns the union data inside the PerformanceSubscriptionData as a PerformanceSubscriptionData0
-func (t PerformanceSubscriptionData) AsPerformanceSubscriptionData0() (PerformanceSubscriptionData0, error) {
-	var body PerformanceSubscriptionData0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPerformanceSubscriptionData0 overwrites any union data inside the PerformanceSubscriptionData as the provided PerformanceSubscriptionData0
-func (t *PerformanceSubscriptionData) FromPerformanceSubscriptionData0(v PerformanceSubscriptionData0) error {
-	b, err := runtime.JSONMarshal(v)
-	previous := t.union
-	t.union = b
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// MergePerformanceSubscriptionData0 performs a merge with any union data inside the PerformanceSubscriptionData, using the provided PerformanceSubscriptionData0
-func (t *PerformanceSubscriptionData) MergePerformanceSubscriptionData0(v PerformanceSubscriptionData0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	previous := t.union
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// AsPerformanceSubscriptionData1 returns the union data inside the PerformanceSubscriptionData as a PerformanceSubscriptionData1
-func (t PerformanceSubscriptionData) AsPerformanceSubscriptionData1() (PerformanceSubscriptionData1, error) {
-	var body PerformanceSubscriptionData1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPerformanceSubscriptionData1 overwrites any union data inside the PerformanceSubscriptionData as the provided PerformanceSubscriptionData1
-func (t *PerformanceSubscriptionData) FromPerformanceSubscriptionData1(v PerformanceSubscriptionData1) error {
-	b, err := runtime.JSONMarshal(v)
-	previous := t.union
-	t.union = b
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// MergePerformanceSubscriptionData1 performs a merge with any union data inside the PerformanceSubscriptionData, using the provided PerformanceSubscriptionData1
-func (t *PerformanceSubscriptionData) MergePerformanceSubscriptionData1(v PerformanceSubscriptionData1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	previous := t.union
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-func (t PerformanceSubscriptionData) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = runtime.JSONUnmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Callback != nil {
-		object["callback"], err = runtime.JSONMarshal(t.Callback)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'callback': %w", err)
-		}
-	}
-
-	if t.ConsumerPerformanceSubscriptionId != nil {
-		object["consumerPerformanceSubscriptionId"], err = runtime.JSONMarshal(t.ConsumerPerformanceSubscriptionId)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'consumerPerformanceSubscriptionId': %w", err)
-		}
-	}
-
-	if t.Extensions != nil {
-		object["extensions"], err = runtime.JSONMarshal(t.Extensions)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'extensions': %w", err)
-		}
-	}
-
-	object["measurementReportingFrequency"], err = runtime.JSONMarshal(t.MeasurementReportingFrequency)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'measurementReportingFrequency': %w", err)
-	}
-
-	object["reportDeliveryMechanism"], err = runtime.JSONMarshal(t.ReportDeliveryMechanism)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'reportDeliveryMechanism': %w", err)
-	}
-
-	object["subscriptionCriteria"], err = runtime.JSONMarshal(t.SubscriptionCriteria)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'subscriptionCriteria': %w", err)
-	}
-
-	b, err = runtime.JSONMarshal(object)
-	return b, err
-}
-
-func (t *PerformanceSubscriptionData) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = runtime.JSONUnmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["callback"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Callback)
-		if err != nil {
-			return fmt.Errorf("error reading 'callback': %w", err)
-		}
-	}
-
-	if raw, found := object["consumerPerformanceSubscriptionId"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.ConsumerPerformanceSubscriptionId)
-		if err != nil {
-			return fmt.Errorf("error reading 'consumerPerformanceSubscriptionId': %w", err)
-		}
-	}
-
-	if raw, found := object["extensions"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Extensions)
-		if err != nil {
-			return fmt.Errorf("error reading 'extensions': %w", err)
-		}
-	}
-
-	if raw, found := object["measurementReportingFrequency"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.MeasurementReportingFrequency)
-		if err != nil {
-			return fmt.Errorf("error reading 'measurementReportingFrequency': %w", err)
-		}
-	}
-
-	if raw, found := object["reportDeliveryMechanism"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.ReportDeliveryMechanism)
-		if err != nil {
-			return fmt.Errorf("error reading 'reportDeliveryMechanism': %w", err)
-		}
-	}
-
-	if raw, found := object["subscriptionCriteria"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.SubscriptionCriteria)
-		if err != nil {
-			return fmt.Errorf("error reading 'subscriptionCriteria': %w", err)
-		}
-	}
-
-	return err
-}
-
-// adoptUnion reconciles PerformanceSubscriptionInfo's own fields with the union data b that From*
-// or Merge* just put in place of previous.
-// A property that MarshalJSON always writes, and that is unset or still holds the
-// value previous had for it, takes b's value; one the caller has set to something else
-// keeps it. Otherwise a zero value, or an earlier variant's value, would overwrite b's
-// when marshaling.
-func (t *PerformanceSubscriptionInfo) adoptUnion(previous, b json.RawMessage) {
-	object := make(map[string]json.RawMessage)
-	if runtime.JSONUnmarshal(b, &object) != nil {
-		return
-	}
-	held := make(map[string]json.RawMessage)
-	_ = runtime.JSONUnmarshal(previous, &held)
-	if raw, found := object["measurementReportingFrequency"]; found {
-		var old, next PerformanceReportingFrequency
-		unchanged := runtime.JSONUnmarshal(held["measurementReportingFrequency"], &old) == nil && reflect.DeepEqual(old, t.MeasurementReportingFrequency)
-		current := reflect.ValueOf(t.MeasurementReportingFrequency)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.MeasurementReportingFrequency = next
-		}
-	}
-	if raw, found := object["performanceSubscriptionId"]; found {
-		var old, next openapi_types.UUID
-		unchanged := runtime.JSONUnmarshal(held["performanceSubscriptionId"], &old) == nil && reflect.DeepEqual(old, t.PerformanceSubscriptionId)
-		current := reflect.ValueOf(t.PerformanceSubscriptionId)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.PerformanceSubscriptionId = next
-		}
-	}
-	if raw, found := object["reportDeliveryMechanism"]; found {
-		var old, next ReportDeliveryMechanism
-		unchanged := runtime.JSONUnmarshal(held["reportDeliveryMechanism"], &old) == nil && reflect.DeepEqual(old, t.ReportDeliveryMechanism)
-		current := reflect.ValueOf(t.ReportDeliveryMechanism)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.ReportDeliveryMechanism = next
-		}
-	}
-	if raw, found := object["subscriptionCriteria"]; found {
-		var old, next PerformanceSubscriptionCriteria
-		unchanged := runtime.JSONUnmarshal(held["subscriptionCriteria"], &old) == nil && reflect.DeepEqual(old, t.SubscriptionCriteria)
-		current := reflect.ValueOf(t.SubscriptionCriteria)
-		if (unchanged || !current.IsValid() || current.IsZero()) && runtime.JSONUnmarshal(raw, &next) == nil {
-			t.SubscriptionCriteria = next
-		}
-	}
-}
-
-// AsPerformanceSubscriptionInfo0 returns the union data inside the PerformanceSubscriptionInfo as a PerformanceSubscriptionInfo0
-func (t PerformanceSubscriptionInfo) AsPerformanceSubscriptionInfo0() (PerformanceSubscriptionInfo0, error) {
-	var body PerformanceSubscriptionInfo0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPerformanceSubscriptionInfo0 overwrites any union data inside the PerformanceSubscriptionInfo as the provided PerformanceSubscriptionInfo0
-func (t *PerformanceSubscriptionInfo) FromPerformanceSubscriptionInfo0(v PerformanceSubscriptionInfo0) error {
-	b, err := runtime.JSONMarshal(v)
-	previous := t.union
-	t.union = b
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// MergePerformanceSubscriptionInfo0 performs a merge with any union data inside the PerformanceSubscriptionInfo, using the provided PerformanceSubscriptionInfo0
-func (t *PerformanceSubscriptionInfo) MergePerformanceSubscriptionInfo0(v PerformanceSubscriptionInfo0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	previous := t.union
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// AsPerformanceSubscriptionInfo1 returns the union data inside the PerformanceSubscriptionInfo as a PerformanceSubscriptionInfo1
-func (t PerformanceSubscriptionInfo) AsPerformanceSubscriptionInfo1() (PerformanceSubscriptionInfo1, error) {
-	var body PerformanceSubscriptionInfo1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPerformanceSubscriptionInfo1 overwrites any union data inside the PerformanceSubscriptionInfo as the provided PerformanceSubscriptionInfo1
-func (t *PerformanceSubscriptionInfo) FromPerformanceSubscriptionInfo1(v PerformanceSubscriptionInfo1) error {
-	b, err := runtime.JSONMarshal(v)
-	previous := t.union
-	t.union = b
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-// MergePerformanceSubscriptionInfo1 performs a merge with any union data inside the PerformanceSubscriptionInfo, using the provided PerformanceSubscriptionInfo1
-func (t *PerformanceSubscriptionInfo) MergePerformanceSubscriptionInfo1(v PerformanceSubscriptionInfo1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	previous := t.union
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	if err == nil {
-		t.adoptUnion(previous, b)
-	}
-	return err
-}
-
-func (t PerformanceSubscriptionInfo) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = runtime.JSONUnmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Callback != nil {
-		object["callback"], err = runtime.JSONMarshal(t.Callback)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'callback': %w", err)
-		}
-	}
-
-	if t.ConsumerPerformanceSubscriptionId != nil {
-		object["consumerPerformanceSubscriptionId"], err = runtime.JSONMarshal(t.ConsumerPerformanceSubscriptionId)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'consumerPerformanceSubscriptionId': %w", err)
-		}
-	}
-
-	if t.Extensions != nil {
-		object["extensions"], err = runtime.JSONMarshal(t.Extensions)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'extensions': %w", err)
-		}
-	}
-
-	object["measurementReportingFrequency"], err = runtime.JSONMarshal(t.MeasurementReportingFrequency)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'measurementReportingFrequency': %w", err)
-	}
-
-	object["performanceSubscriptionId"], err = runtime.JSONMarshal(t.PerformanceSubscriptionId)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'performanceSubscriptionId': %w", err)
-	}
-
-	object["reportDeliveryMechanism"], err = runtime.JSONMarshal(t.ReportDeliveryMechanism)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'reportDeliveryMechanism': %w", err)
-	}
-
-	object["subscriptionCriteria"], err = runtime.JSONMarshal(t.SubscriptionCriteria)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'subscriptionCriteria': %w", err)
-	}
-
-	b, err = runtime.JSONMarshal(object)
-	return b, err
-}
-
-func (t *PerformanceSubscriptionInfo) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = runtime.JSONUnmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["callback"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Callback)
-		if err != nil {
-			return fmt.Errorf("error reading 'callback': %w", err)
-		}
-	}
-
-	if raw, found := object["consumerPerformanceSubscriptionId"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.ConsumerPerformanceSubscriptionId)
-		if err != nil {
-			return fmt.Errorf("error reading 'consumerPerformanceSubscriptionId': %w", err)
-		}
-	}
-
-	if raw, found := object["extensions"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Extensions)
-		if err != nil {
-			return fmt.Errorf("error reading 'extensions': %w", err)
-		}
-	}
-
-	if raw, found := object["measurementReportingFrequency"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.MeasurementReportingFrequency)
-		if err != nil {
-			return fmt.Errorf("error reading 'measurementReportingFrequency': %w", err)
-		}
-	}
-
-	if raw, found := object["performanceSubscriptionId"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.PerformanceSubscriptionId)
-		if err != nil {
-			return fmt.Errorf("error reading 'performanceSubscriptionId': %w", err)
-		}
-	}
-
-	if raw, found := object["reportDeliveryMechanism"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.ReportDeliveryMechanism)
-		if err != nil {
-			return fmt.Errorf("error reading 'reportDeliveryMechanism': %w", err)
-		}
-	}
-
-	if raw, found := object["subscriptionCriteria"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.SubscriptionCriteria)
-		if err != nil {
-			return fmt.Errorf("error reading 'subscriptionCriteria': %w", err)
-		}
-	}
-
-	return err
-}
-
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAllVersions Discover supported performance API versions
@@ -1929,12 +1242,6 @@ type ServerInterface interface {
 	// SuspendMeasurementJob Suspend job evaluation
 	// (POST /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/suspend)
 	SuspendMeasurementJob(w http.ResponseWriter, r *http.Request, measurementJobId openapi_types.UUID)
-	// ListDictionaries List performance dictionaries
-	// (GET /O2ims_infrastructurePerformance/v2/performanceDictionaries)
-	ListDictionaries(w http.ResponseWriter, r *http.Request, params ListDictionariesParams)
-	// GetDictionary Read a performance dictionary
-	// (GET /O2ims_infrastructurePerformance/v2/performanceDictionaries/{performanceDictionaryId})
-	GetDictionary(w http.ResponseWriter, r *http.Request, performanceDictionaryId openapi_types.UUID, params GetDictionaryParams)
 	// GetServiceConfiguration Read the performance service configuration
 	// (GET /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration)
 	GetServiceConfiguration(w http.ResponseWriter, r *http.Request)
@@ -2310,185 +1617,6 @@ func (siw *ServerInterfaceWrapper) SuspendMeasurementJob(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SuspendMeasurementJob(w, r, measurementJobId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDictionaries operation middleware
-func (siw *ServerInterfaceWrapper) ListDictionaries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDictionariesParams
-
-	// ------------- Optional query parameter "filter" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "all_fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "all_fields", r.URL.Query(), &params.AllFields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "all_fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "all_fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "fields", r.URL.Query(), &params.Fields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "exclude_fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "exclude_fields", r.URL.Query(), &params.ExcludeFields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exclude_fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exclude_fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "exclude_default" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "exclude_default", r.URL.Query(), &params.ExcludeDefault, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exclude_default"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exclude_default", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "nextpage_opaque_marker" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "nextpage_opaque_marker", r.URL.Query(), &params.NextpageOpaqueMarker, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "nextpage_opaque_marker"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nextpage_opaque_marker", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDictionaries(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetDictionary operation middleware
-func (siw *ServerInterfaceWrapper) GetDictionary(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "performanceDictionaryId" -------------
-	var performanceDictionaryId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "performanceDictionaryId", r.PathValue("performanceDictionaryId"), &performanceDictionaryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "performanceDictionaryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDictionaryParams
-
-	// ------------- Optional query parameter "all_fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "all_fields", r.URL.Query(), &params.AllFields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "all_fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "all_fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "fields", r.URL.Query(), &params.Fields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "exclude_fields" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "exclude_fields", r.URL.Query(), &params.ExcludeFields, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exclude_fields"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exclude_fields", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "exclude_default" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "exclude_default", r.URL.Query(), &params.ExcludeDefault, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exclude_default"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exclude_default", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDictionary(w, r, performanceDictionaryId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3000,8 +2128,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/O2ims_infrastructurePerformance/v2/performanceSubscriptions/{performanceSubscriptionId}", wrapper.DeleteSubscription)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/O2ims_infrastructurePerformance/v2/performanceSubscriptions/{performanceSubscriptionId}", wrapper.GetSubscription)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/O2ims_infrastructurePerformance/v2/performanceSubscriptions/{performanceSubscriptionId}", wrapper.PatchSubscription)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/O2ims_infrastructurePerformance/v2/performanceDictionaries", wrapper.ListDictionaries)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/O2ims_infrastructurePerformance/v2/performanceDictionaries/{performanceDictionaryId}", wrapper.GetDictionary)
 
 	return m
 }
@@ -4193,243 +3319,6 @@ func (response SuspendMeasurementJob501ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type ListDictionariesRequestObject struct {
-	Params ListDictionariesParams
-}
-
-type ListDictionariesResponseObject interface {
-	VisitListDictionariesResponse(w http.ResponseWriter) error
-}
-
-type ListDictionaries200ResponseHeaders struct {
-	Link *string
-}
-
-type ListDictionaries200JSONResponse struct {
-	Body    []PerformanceDictionary
-	Headers ListDictionaries200ResponseHeaders
-}
-
-func (response ListDictionaries200JSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.Link != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header Link: %w", err)
-			}
-			w.Header().Set("Link", v)
-		}
-	}
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListDictionaries400ApplicationProblemPlusJSONResponse struct {
-	Error400ApplicationProblemPlusJSONResponse
-}
-
-func (response ListDictionaries400ApplicationProblemPlusJSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error400ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListDictionaries401ApplicationProblemPlusJSONResponse struct {
-	Error401ApplicationProblemPlusJSONResponse
-}
-
-func (response ListDictionaries401ApplicationProblemPlusJSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error401ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListDictionaries403ApplicationProblemPlusJSONResponse struct {
-	Error403ApplicationProblemPlusJSONResponse
-}
-
-func (response ListDictionaries403ApplicationProblemPlusJSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error403ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListDictionaries500ApplicationProblemPlusJSONResponse struct {
-	Error500ApplicationProblemPlusJSONResponse
-}
-
-func (response ListDictionaries500ApplicationProblemPlusJSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error500ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListDictionaries501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
-}
-
-func (response ListDictionaries501ApplicationProblemPlusJSONResponse) VisitListDictionariesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionaryRequestObject struct {
-	PerformanceDictionaryId openapi_types.UUID `json:"performanceDictionaryId"`
-	Params                  GetDictionaryParams
-}
-
-type GetDictionaryResponseObject interface {
-	VisitGetDictionaryResponse(w http.ResponseWriter) error
-}
-
-type GetDictionary200JSONResponse PerformanceDictionary
-
-func (response GetDictionary200JSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary400ApplicationProblemPlusJSONResponse struct {
-	Error400ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary400ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error400ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary401ApplicationProblemPlusJSONResponse struct {
-	Error401ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary401ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error401ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary403ApplicationProblemPlusJSONResponse struct {
-	Error403ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary403ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error403ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary404ApplicationProblemPlusJSONResponse struct {
-	Error404ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary404ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error404ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary500ApplicationProblemPlusJSONResponse struct {
-	Error500ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary500ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error500ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetDictionary501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
-}
-
-func (response GetDictionary501ApplicationProblemPlusJSONResponse) VisitGetDictionaryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetServiceConfigurationRequestObject struct {
 }
 
@@ -5491,12 +4380,6 @@ type StrictServerInterface interface {
 	// SuspendMeasurementJob Suspend job evaluation
 	// (POST /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/suspend)
 	SuspendMeasurementJob(ctx context.Context, request SuspendMeasurementJobRequestObject) (SuspendMeasurementJobResponseObject, error)
-	// ListDictionaries List performance dictionaries
-	// (GET /O2ims_infrastructurePerformance/v2/performanceDictionaries)
-	ListDictionaries(ctx context.Context, request ListDictionariesRequestObject) (ListDictionariesResponseObject, error)
-	// GetDictionary Read a performance dictionary
-	// (GET /O2ims_infrastructurePerformance/v2/performanceDictionaries/{performanceDictionaryId})
-	GetDictionary(ctx context.Context, request GetDictionaryRequestObject) (GetDictionaryResponseObject, error)
 	// GetServiceConfiguration Read the performance service configuration
 	// (GET /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration)
 	GetServiceConfiguration(ctx context.Context, request GetServiceConfigurationRequestObject) (GetServiceConfigurationResponseObject, error)
@@ -5819,59 +4702,6 @@ func (sh *strictHandler) SuspendMeasurementJob(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// ListDictionaries operation middleware
-func (sh *strictHandler) ListDictionaries(w http.ResponseWriter, r *http.Request, params ListDictionariesParams) {
-	var request ListDictionariesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListDictionaries(ctx, request.(ListDictionariesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListDictionaries")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListDictionariesResponseObject); ok {
-		if err := validResponse.VisitListDictionariesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetDictionary operation middleware
-func (sh *strictHandler) GetDictionary(w http.ResponseWriter, r *http.Request, performanceDictionaryId openapi_types.UUID, params GetDictionaryParams) {
-	var request GetDictionaryRequestObject
-
-	request.PerformanceDictionaryId = performanceDictionaryId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetDictionary(ctx, request.(GetDictionaryRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetDictionary")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetDictionaryResponseObject); ok {
-		if err := validResponse.VisitGetDictionaryResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetServiceConfiguration operation middleware
 func (sh *strictHandler) GetServiceConfiguration(w http.ResponseWriter, r *http.Request) {
 	var request GetServiceConfigurationRequestObject
@@ -6111,95 +4941,91 @@ func (sh *strictHandler) PatchSubscription(w http.ResponseWriter, r *http.Reques
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"F7Xbj/V6/f8BAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

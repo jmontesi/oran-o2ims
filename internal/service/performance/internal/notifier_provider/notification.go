@@ -11,7 +11,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/google/uuid"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/reporter"
@@ -30,11 +29,4 @@ func (d OutboxDelivery) Deliver(ctx context.Context, report pm.PerformanceMeasur
 		return fmt.Errorf("enqueue report for subscription %s: %w", report.PerformanceSubscriptionId, err)
 	}
 	return nil
-}
-
-// StreamProducer delivers the same report over the subscription's streaming
-// session. Release the session on removal or a delivery mechanism change.
-type StreamProducer interface {
-	reporter.Delivery
-	CloseSubscription(ctx context.Context, subscriptionID uuid.UUID) error
 }

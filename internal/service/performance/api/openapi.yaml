@@ -3,7 +3,7 @@ openapi: 3.0.3
 info:
   title: O2IMS Infrastructure Performance API
   version: 2.3.0
-  description: Virtual measurement jobs over ACM Thanos. Dictionaries are served by the performance service. The PoC supports NOTIFICATION and STREAM contracts. FILE subscriptions are rejected with HTTP 400.
+  description: Virtual measurement jobs over ACM Thanos with NOTIFICATION delivery.
 paths:
 
   /O2ims_infrastructurePerformance/api_versions:
@@ -658,88 +658,6 @@ paths:
         '501':
           $ref: "#/components/responses/Error501"
 
-  /O2ims_infrastructurePerformance/v2/performanceDictionaries:
-    get:
-      operationId: listDictionaries
-      summary: List performance dictionaries
-      security:
-      - oauth2:
-        - role:o2ims-admin
-      - oauth2:
-        - role:o2ims-reader
-      parameters:
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/filter"
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
-      - $ref: "#/components/parameters/excludeDefault"
-      - $ref: "#/components/parameters/nextPage"
-      responses:
-        '200':
-          description: Success
-          headers:
-            Link:
-              description: Continuation URI with rel=next, when another page exists.
-              schema:
-                type: string
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PerformanceDictionary"
-        '400':
-          $ref: "#/components/responses/Error400"
-        '401':
-          $ref: "#/components/responses/Error401"
-        '403':
-          $ref: "#/components/responses/Error403"
-        '500':
-          $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
-
-  /O2ims_infrastructurePerformance/v2/performanceDictionaries/{performanceDictionaryId}:
-    parameters:
-    - name: performanceDictionaryId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    get:
-      operationId: getDictionary
-      summary: Read a performance dictionary
-      security:
-      - oauth2:
-        - role:o2ims-admin
-      - oauth2:
-        - role:o2ims-reader
-      parameters:
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
-      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
-      - $ref: "#/components/parameters/excludeDefault"
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PerformanceDictionary"
-        '400':
-          $ref: "#/components/responses/Error400"
-        '401':
-          $ref: "#/components/responses/Error401"
-        '403':
-          $ref: "#/components/responses/Error403"
-        '404':
-          $ref: "#/components/responses/Error404"
-        '500':
-          $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
-
 components:
   securitySchemes:
     oauth2:
@@ -861,11 +779,7 @@ components:
       additionalProperties: false
 
     ObjectClass:
-      type: string
-      enum:
-      - oran.o2ims.cluster.NodeCluster
-      - oran.o2ims.cluster.ClusterResource
-      - oran.o2ims.resource.Resource
+      $ref: "../../common/api/openapi.yaml#/components/schemas/ObjectClass"
 
     MeasurementSelectionCriteria:
       type: object
@@ -1100,11 +1014,11 @@ components:
       type: string
       enum:
       - NOTIFICATION
-      - STREAM
 
     PerformanceSubscriptionData:
       type: object
       required:
+      - callback
       - reportDeliveryMechanism
       - measurementReportingFrequency
       - subscriptionCriteria
@@ -1124,15 +1038,6 @@ components:
         extensions:
           type: object
           additionalProperties: true
-      anyOf:
-      - type: object
-        properties:
-          reportDeliveryMechanism:
-            type: string
-            enum:
-            - STREAM
-      - required:
-        - callback
 
     PerformanceSubscriptionUpdate:
       type: object
@@ -1164,54 +1069,6 @@ components:
           performanceSubscriptionId:
             type: string
             format: uuid
-
-    MeasurementDefinition:
-      type: object
-      required:
-      - performanceMeasureDefinitionId
-      - performanceMeasureId
-      - measurementName
-      - measureObjectClass
-      properties:
-        performanceMeasureDefinitionId:
-          type: string
-          format: uuid
-        performanceMeasureId:
-          type: integer
-          format: int64
-          minimum: 0
-          maximum: 4294967295
-        measurementName:
-          type: string
-        collectionMethod:
-          type: string
-        measurementUnit:
-          type: string
-        measureObjectClass:
-          $ref: "#/components/schemas/ObjectClass"
-        description:
-          type: string
-
-    PerformanceDictionary:
-      type: object
-      required:
-      - performanceDictionaryId
-      - objectTypeId
-      - measureObjectClass
-      - performanceMeasureDefinitions
-      properties:
-        performanceDictionaryId:
-          type: string
-          format: uuid
-        objectTypeId:
-          type: string
-          format: uuid
-        measureObjectClass:
-          $ref: "#/components/schemas/ObjectClass"
-        performanceMeasureDefinitions:
-          type: array
-          items:
-            $ref: "#/components/schemas/MeasurementDefinition"
 
     MeasurementValueExtensions:
       type: object
@@ -1259,7 +1116,7 @@ components:
         measurementCollectionTime:
           type: string
           format: date-time
-          description: Verified source sample timestamp.
+          description: Evaluation instant of the Thanos range query.
         value:
           description: Measurement in dictionary units.
           x-go-type: json.RawMessage
@@ -1267,7 +1124,7 @@ components:
           type: boolean
         extensions:
           $ref: "#/components/schemas/MeasurementValueExtensions"
-      description: A verified sample, or an explicit DATA_UNAVAILABLE indicator when no source value or time exists.
+      description: A value at the evaluation instant, or a DATA_UNAVAILABLE indicator for missing coverage.
       anyOf:
       - required:
         - measurementCollectionTime
