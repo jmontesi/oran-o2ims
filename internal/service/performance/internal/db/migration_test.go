@@ -75,6 +75,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	repository := &repo.PerformanceRepository{Db: pool}
 	initial, err := repository.GetPerformanceServiceConfiguration(ctx)
 	requireDatabaseSuccess(t, err)
+	g.Expect(initial.Version).To(Equal(int64(1)))
 	g.Expect(initial.RetentionPeriod).To(Equal(7))
 	g.Expect(initial.Extensions).To(BeNil())
 
@@ -99,14 +100,16 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	oneDay := models.PerformanceServiceConfiguration{RetentionPeriod: 1, Extensions: map[string]any{"id": largeID}}
 	updated, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay)
 	requireDatabaseSuccess(t, err)
+	oneDay.Version = initial.Version + 1
 	g.Expect(updated).To(Equal(&oneDay))
 	fortnight := 14
 	retentionPatch := models.PerformanceServiceConfigurationPatch{RetentionPeriod: &fortnight}
-	patched, err := repository.PatchPerformanceServiceConfiguration(ctx, retentionPatch)
+	patched, err := repository.PatchPerformanceServiceConfiguration(ctx, retentionPatch, updated.Version)
 	requireDatabaseSuccess(t, err)
+	g.Expect(patched.Version).To(Equal(updated.Version + 1))
 	g.Expect(patched.RetentionPeriod).To(Equal(fortnight))
 	g.Expect(patched.Extensions).To(Equal(oneDay.Extensions))
-	unchanged, err := repository.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{})
+	unchanged, err := repository.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{}, patched.Version)
 	requireDatabaseSuccess(t, err)
 	g.Expect(unchanged).To(Equal(patched))
 	pool.Reset() // Read the saved configuration through a new connection.
@@ -115,6 +118,19 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	current, err := repository.GetPerformanceServiceConfiguration(ctx)
 	requireDatabaseSuccess(t, err)
 	g.Expect(current).To(Equal(patched))
+
+	t.Run("stale version leaves the configuration unchanged", func(t *testing.T) {
+		g := NewWithT(t)
+		_, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay, updated.Version)
+		g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+		for _, patch := range []models.PerformanceServiceConfigurationPatch{{RetentionPeriod: &oneDay.RetentionPeriod}, {}} {
+			_, err = repository.PatchPerformanceServiceConfiguration(ctx, patch, updated.Version)
+			g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+		}
+		saved, err := repository.GetPerformanceServiceConfiguration(ctx)
+		requireDatabaseSuccess(t, err)
+		g.Expect(saved).To(Equal(current))
+	})
 
 	t.Run("replace and merge extensions", func(t *testing.T) {
 		g := NewWithT(t)
@@ -125,8 +141,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 				"list":   []any{"old", "values"},
 			},
 		}
-		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement)
+		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, current.Version)
 		requireDatabaseSuccess(t, err)
+		replacement.Version = current.Version + 1
 		g.Expect(saved).To(Equal(&replacement))
 
 		edit := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{

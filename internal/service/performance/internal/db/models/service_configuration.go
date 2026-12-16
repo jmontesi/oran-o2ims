@@ -10,6 +10,7 @@ import "github.com/oapi-codegen/nullable"
 
 // PerformanceServiceConfiguration holds the settings shared by all performance jobs.
 type PerformanceServiceConfiguration struct {
+	Version         int64          `db:"version" json:"-"` // Used for the HTTP ETag.
 	RetentionPeriod int            `db:"retention_period"` // days
 	Extensions      map[string]any `db:"extensions"`
 }

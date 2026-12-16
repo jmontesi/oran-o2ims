@@ -22,11 +22,11 @@ import (
 )
 
 const (
-	getConfigQuery    = "SELECT retention_period, extensions FROM performance_service_configuration WHERE id = 1"
+	getConfigQuery    = "SELECT retention_period, extensions, version FROM performance_service_configuration WHERE id = 1"
 	updateConfigQuery = "UPDATE performance_service_configuration SET retention_period"
 )
 
-var configColumns = []string{"retention_period", "extensions"}
+var configColumns = []string{"retention_period", "extensions", "version"}
 
 func configRepository(t *testing.T) (*repo.PerformanceRepository, pgxmock.PgxPoolIface) {
 	t.Helper()
@@ -43,20 +43,21 @@ func configRepository(t *testing.T) (*repo.PerformanceRepository, pgxmock.PgxPoo
 func TestGetPerformanceServiceConfiguration(t *testing.T) {
 	g := NewWithT(t)
 	r, pool := configRepository(t)
-	pool.ExpectQuery(getConfigQuery).
-		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`)))
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64(nil)).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`), int64(1)))
 	configuration, err := r.GetPerformanceServiceConfiguration(t.Context())
 	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(configuration.Version).To(Equal(int64(1)))
 	g.Expect(configuration.RetentionPeriod).To(Equal(7))
 	g.Expect(configuration.Extensions).To(Equal(map[string]any{"region": "east"}))
 
-	pool.ExpectQuery(getConfigQuery).
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64(nil)).
 		WillReturnRows(pool.NewRows(configColumns))
 	_, err = r.GetPerformanceServiceConfiguration(t.Context())
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 
 	dbErr := errors.New("database unavailable")
-	pool.ExpectQuery(getConfigQuery).WillReturnError(dbErr)
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64(nil)).WillReturnError(dbErr)
 	_, err = r.GetPerformanceServiceConfiguration(t.Context())
 	g.Expect(err).To(MatchError(dbErr))
 }
@@ -66,13 +67,14 @@ func TestWritePerformanceServiceConfiguration(t *testing.T) {
 	r, pool := configRepository(t)
 	next := models.PerformanceServiceConfiguration{RetentionPeriod: 7, Extensions: map[string]any{"region": "east"}}
 
-	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions).
-		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`)))
+	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions, []int64(nil)).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`), int64(2)))
 	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), next)
 	g.Expect(err).ToNot(HaveOccurred())
+	next.Version = 2
 	g.Expect(saved).To(Equal(&next))
 
-	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions).
+	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions, []int64(nil)).
 		WillReturnRows(pool.NewRows(configColumns))
 	_, err = r.ReplacePerformanceServiceConfiguration(t.Context(), next)
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
@@ -85,31 +87,36 @@ func TestPatchPerformanceServiceConfiguration(t *testing.T) {
 	patch := models.PerformanceServiceConfigurationPatch{RetentionPeriod: &next.RetentionPeriod}
 
 	pool.ExpectBegin()
-	pool.ExpectQuery("FOR UPDATE").WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"west"}`)))
-	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions).
-		WillReturnRows(pool.NewRows(configColumns).AddRow(14, []byte(`{"region":"west"}`)))
+	pool.ExpectQuery("FOR UPDATE").WithArgs([]int64(nil)).WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"west"}`), int64(1)))
+	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions, []int64(nil)).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(14, []byte(`{"region":"west"}`), int64(2)))
 	pool.ExpectCommit()
 	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed) // pgx.BeginFunc defers rollback.
 	saved, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch)
 	g.Expect(err).ToNot(HaveOccurred())
+	next.Version = 2
 	g.Expect(saved).To(Equal(&next))
 }
 
 func TestPatchPerformanceServiceConfigurationWithNoFields(t *testing.T) {
 	g := NewWithT(t)
 	r, pool := configRepository(t)
-	current := models.PerformanceServiceConfiguration{RetentionPeriod: 7, Extensions: map[string]any{}}
+	current := models.PerformanceServiceConfiguration{Version: 1, RetentionPeriod: 7, Extensions: map[string]any{}}
 	patch := models.PerformanceServiceConfigurationPatch{}
 
-	pool.ExpectQuery(getConfigQuery).
-		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{}`)))
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64(nil)).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{}`), int64(1)))
 	result, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch)
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(result).To(Equal(&current))
 
-	pool.ExpectQuery(getConfigQuery).WillReturnRows(pool.NewRows(configColumns))
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64(nil)).WillReturnRows(pool.NewRows(configColumns))
 	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch)
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
+
+	pool.ExpectQuery(getConfigQuery).WithArgs([]int64{1}).WillReturnRows(pool.NewRows(configColumns))
+	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch, 1)
+	g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
 }
 
 func TestPatchPerformanceServiceConfigurationRollsBackFailedWrite(t *testing.T) {
@@ -119,9 +126,9 @@ func TestPatchPerformanceServiceConfigurationRollsBackFailedWrite(t *testing.T) 
 	dbErr := errors.New("update failed")
 
 	pool.ExpectBegin()
-	pool.ExpectQuery("FOR UPDATE").
-		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`)))
-	pool.ExpectQuery(updateConfigQuery).WithArgs(7, map[string]any(nil)).
+	pool.ExpectQuery("FOR UPDATE").WithArgs([]int64(nil)).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(7, []byte(`{"region":"east"}`), int64(1)))
+	pool.ExpectQuery(updateConfigQuery).WithArgs(7, map[string]any(nil), []int64(nil)).
 		WillReturnError(dbErr)
 	pool.ExpectRollback()
 	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed) // pgx.BeginFunc also defers rollback.
