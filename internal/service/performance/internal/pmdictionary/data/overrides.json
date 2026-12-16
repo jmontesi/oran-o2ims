@@ -1,0 +1,87 @@
+{
+  "overrides": [
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "clusterCpuCapacityCores",
+      "sumBy": ["cluster"],
+      "reason": "cluster:capacity_cpu_cores:sum is split by node-role labels; the cluster total needs sum by (cluster).",
+      "evidence": "Lab spoke cluster: two series, 24 (master) + 108 (other) = 132 cores."
+    },
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "clusterMemoryCapacityBytes",
+      "sumBy": ["cluster"],
+      "reason": "cluster:capacity_memory_bytes:sum is split by node-role labels; the cluster total needs sum by (cluster).",
+      "evidence": "Lab spoke cluster: two series split by label_node_role_kubernetes_io."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "legacyAllocatableCpuCores",
+      "disable": "kube_node_status_allocatable_cpu_cores was removed in kube-state-metrics v2; use allocatableCpuCores.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "legacyAllocatableMemoryBytes",
+      "disable": "kube_node_status_allocatable_memory_bytes was removed in kube-state-metrics v2.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "legacyCapacityCpuCores",
+      "disable": "kube_node_status_capacity_cpu_cores was removed in kube-state-metrics v2.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "legacyCapacityPods",
+      "disable": "kube_node_status_capacity_pods was removed in kube-state-metrics v2.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "kube_pod_container_resource_limits_cpu_cores",
+      "disable": "Removed in kube-state-metrics v2; replaced by kube_pod_container_resource_limits{resource=\"cpu\"}.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "kube_pod_container_resource_limits_memory_bytes",
+      "disable": "Removed in kube-state-metrics v2; replaced by kube_pod_container_resource_limits{resource=\"memory\"}.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "kube_pod_container_resource_requests_cpu_cores",
+      "disable": "Removed in kube-state-metrics v2; replaced by kube_pod_container_resource_requests{resource=\"cpu\"}.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.NodeCluster",
+      "name": "kube_pod_container_resource_requests_memory_bytes",
+      "disable": "Removed in kube-state-metrics v2; replaced by kube_pod_container_resource_requests{resource=\"memory\"}.",
+      "evidence": "No series on the lab spoke or the hub (local-cluster)."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "machine_cpu_cores",
+      "addIdentityLabels": ["instance"],
+      "reason": "The draft omits the node identity, so every node in a cluster renders the same query and a series cannot be attributed to the ClusterResource that owns it.",
+      "evidence": "The catalog's own resourceIdentityResolution requires [cluster,node] or [cluster,instance] for this mapping; perf-spike-findings.md records instance as the node FQDN for node-exporter series."
+    },
+    {
+      "class": "oran.o2ims.resource.Resource",
+      "name": "baremetal_drive_status",
+      "addDimensionLabels": ["sensor_id"],
+      "reason": "The draft drops sensor_id, so two drives on one server share an identity and dimension key and either collapse or become ambiguous.",
+      "evidence": "physical-server.json describes the definition as retaining per-drive and sensor labels; perf-spike-findings.md lists sensor_id among baremetal_drive_status labels."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "cpuUtilization",
+      "requireSourceScope": "metrics_list.yaml",
+      "reason": "This is the only mapping whose PromQL uses ${sourceScope} without declaring a sourceScopeRequirement, so verified source filters were silently skipped and two sources' CPU series could both be returned.",
+      "evidence": "A scan of the shipped catalog found 240 mappings using ${sourceScope}; cpuUtilization is the sole one with no sourceScopeRequirement."
+    }
+  ]
+}

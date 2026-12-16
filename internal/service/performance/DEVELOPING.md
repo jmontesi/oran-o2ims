@@ -31,6 +31,11 @@ validate requests and return HTTP 501 pending their implementation.
   them for node cluster and cluster resource types. Each also exposes a
   by-ID read for dictionaries in its own layer. The discovery routes currently
   return 501. The draft dictionaries shipped with the proposal need validation.
+  The concrete layer is ported but not yet wired to the interfaces above:
+  `pmdictionary.Store` loads the embedded catalog and reviewed overrides,
+  `resolver.Resolver` bounds queries to a scope and attributes returned series
+  to inventory objects, `thanos.Client` and `thanosmock` run PromQL over HTTP,
+  and `evaluator.Engine` runs one render, query, validate and project pass.
 - **Job lifecycle and reporting.** P3 implements lifecycle and configuration
   writes. Read the MCO interval directly on job changes and evaluation ticks
   using the injected `PerformanceServerConfig.CollectionInterval` function.

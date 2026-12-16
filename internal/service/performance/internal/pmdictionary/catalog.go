@@ -49,6 +49,21 @@ type Availability struct {
 	Bindings   []SourceBinding
 }
 
+// ObjectType names one qualified inventory type within a measure object class.
+// Dictionaries are per type, so a client that lists one and later reads it back
+// by ID keeps the type it started with.
+type ObjectType struct {
+	Class  string
+	TypeID uuid.UUID
+}
+
+// TypeLister enumerates the inventory types a catalog should serve
+// dictionaries for. It is optional: a LiveCatalog without one falls back to
+// class-wide dictionaries whose ObjectTypeId is the nil UUID.
+type TypeLister interface {
+	ObjectTypes(ctx context.Context) ([]ObjectType, error)
+}
+
 // Catalog reads the shipped definitions. Live checks consult both ACM allowlist
 // ConfigMaps and series presence in Thanos. They never depend on /api/v1/metadata.
 type Catalog interface {

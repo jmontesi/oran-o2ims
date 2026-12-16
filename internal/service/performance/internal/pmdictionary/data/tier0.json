@@ -1,0 +1,46 @@
+{
+  "measurementGroup": "tier0",
+  "jobs": [
+    {
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
+      "measurementNames": [
+        "cpuUtilization",
+        "numCpu",
+        "load1PerCpu",
+        "memoryUtilization",
+        "memoryAvailableBytes",
+        "memoryTotalBytes",
+        "filesystemUtilization",
+        "filesystemAvailBytes",
+        "networkReceiveThroughput",
+        "networkTransmitThroughput",
+        "networkReceiveDrops",
+        "networkTransmitDrops",
+        "majorPageFaults",
+        "diskIoUtilization"
+      ]
+    },
+    {
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
+      "measurementNames": [
+        "clusterCpuUtilization",
+        "clusterCpuUsageCores",
+        "clusterCpuCapacityCores",
+        "clusterMemoryUtilization",
+        "clusterMemoryUsageBytes",
+        "clusterMemoryCapacityBytes"
+      ]
+    },
+    {
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "measurementNames": [
+        "baremetal_temp_cpu_celsius",
+        "baremetal_temp_systemboard_celsius",
+        "baremetal_temperature_status",
+        "baremetal_fan_status",
+        "baremetal_power_status",
+        "baremetal_drive_status"
+      ]
+    }
+  ]
+}
