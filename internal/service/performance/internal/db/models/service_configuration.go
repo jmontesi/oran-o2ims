@@ -12,6 +12,8 @@ import (
 	"fmt"
 
 	"github.com/oapi-codegen/nullable"
+
+	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 )
 
 // PerformanceServiceConfiguration holds the settings shared by all performance jobs.
@@ -50,27 +52,6 @@ func (patch PerformanceServiceConfigurationPatch) ApplyTo(config *PerformanceSer
 		config.RetentionPeriod = *patch.RetentionPeriod
 	}
 	if patch.Extensions.IsSpecified() {
-		config.Extensions = mergeExtensions(config.Extensions, patch.Extensions.GetOrEmpty())
+		config.Extensions = svcutils.MergePatchMap(config.Extensions, patch.Extensions.GetOrEmpty())
 	}
-}
-
-func mergeExtensions(current, patch map[string]any) map[string]any {
-	if patch == nil {
-		return nil
-	}
-	if current == nil {
-		current = make(map[string]any)
-	}
-	for key, value := range patch {
-		switch value := value.(type) {
-		case nil:
-			delete(current, key)
-		case map[string]any:
-			child, _ := current[key].(map[string]any)
-			current[key] = mergeExtensions(child, value)
-		default:
-			current[key] = value
-		}
-	}
-	return current
 }
