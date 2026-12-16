@@ -1,0 +1,207 @@
+/*
+SPDX-FileCopyrightText: Red Hat
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package db_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/golang-migrate/migrate/v4"
+	migratepgx "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/google/uuid"
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/oapi-codegen/nullable"
+	. "github.com/onsi/gomega"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
+	"golang.org/x/sync/errgroup"
+)
+
+// Print the driver's error message. Dumping the pgx error struct also prints its connection password.
+func requireDatabaseSuccess(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err.Error())
+	}
+}
+
+func TestPerformanceServiceConfigurationMigration(t *testing.T) {
+	dsn := os.Getenv("PERFORMANCE_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set PERFORMANCE_TEST_DATABASE_URL to run the migration against a PostgreSQL test database")
+	}
+
+	g := NewWithT(t)
+	ctx := t.Context()
+	schema := pgx.Identifier{"performance_test_" + uuid.NewString()}.Sanitize()
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal("invalid PERFORMANCE_TEST_DATABASE_URL")
+	}
+	config.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	requireDatabaseSuccess(t, err)
+	defer pool.Close()
+
+	_, err = pool.Exec(ctx, "CREATE SCHEMA "+schema)
+	requireDatabaseSuccess(t, err)
+	defer func() {
+		if _, err := pool.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+			t.Errorf("could not remove test schema %s: %v", schema, err)
+		}
+	}()
+
+	source, err := iofs.New(db.Migrations, "migrations")
+	requireDatabaseSuccess(t, err)
+	// Use the same isolated schema as the repository, on a dedicated migration connection.
+	migrationDB := stdlib.OpenDB(*config.ConnConfig)
+	defer migrationDB.Close()
+	driver, err := migratepgx.WithInstance(migrationDB, &migratepgx.Config{})
+	requireDatabaseSuccess(t, err)
+	runner, err := migrate.NewWithInstance("iofs", source, "pgx5", driver)
+	requireDatabaseSuccess(t, err)
+	defer func() {
+		sourceErr, dbErr := runner.Close()
+		requireDatabaseSuccess(t, errors.Join(sourceErr, dbErr))
+	}()
+	requireDatabaseSuccess(t, runner.Up())
+
+	repository := &repo.PerformanceRepository{Db: pool}
+	initial, err := repository.GetPerformanceServiceConfiguration(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(initial.Version).To(Equal(int64(1)))
+	g.Expect(initial.RetentionPeriod).To(Equal(7))
+	g.Expect(initial.Extensions).To(BeNil())
+
+	for _, tc := range []struct{ name, statement, code string }{
+		{"duplicate configuration", "INSERT INTO performance_service_configuration (retention_period) VALUES (7)", pgerrcode.UniqueViolation},
+		{"another configuration ID", "UPDATE performance_service_configuration SET id = 2", pgerrcode.CheckViolation},
+		{"zero days", "UPDATE performance_service_configuration SET retention_period = 0", pgerrcode.CheckViolation},
+		{"missing retention", "UPDATE performance_service_configuration SET retention_period = NULL", pgerrcode.NotNullViolation},
+		{"non-object extensions", "UPDATE performance_service_configuration SET extensions = '[]'::jsonb", pgerrcode.CheckViolation},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			_, err := pool.Exec(ctx, tc.statement)
+			var pgErr *pgconn.PgError
+			g.Expect(errors.As(err, &pgErr)).To(BeTrue(), "expected a PostgreSQL error, got %v", err)
+			g.Expect(pgErr.Code).To(Equal(tc.code))
+		})
+	}
+
+	// This number cannot round-trip through float64.
+	largeID := json.Number("9007199254740993")
+	oneDay := models.PerformanceServiceConfiguration{RetentionPeriod: 1, Extensions: map[string]any{"id": largeID}}
+	updated, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay)
+	requireDatabaseSuccess(t, err)
+	oneDay.Version = initial.Version + 1
+	g.Expect(updated).To(Equal(&oneDay))
+	fortnight := 14
+	retentionPatch := models.PerformanceServiceConfigurationPatch{RetentionPeriod: &fortnight}
+	patched, err := repository.PatchPerformanceServiceConfiguration(ctx, retentionPatch, updated.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(patched.Version).To(Equal(updated.Version + 1))
+	g.Expect(patched.RetentionPeriod).To(Equal(fortnight))
+	g.Expect(patched.Extensions).To(Equal(oneDay.Extensions))
+	unchanged, err := repository.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{}, patched.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(unchanged).To(Equal(patched))
+	pool.Reset() // Read the saved configuration through a new connection.
+	g.Expect(runner.Up()).To(MatchError(migrate.ErrNoChange))
+	current, err := repository.GetPerformanceServiceConfiguration(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(current).To(Equal(patched))
+
+	t.Run("stale version leaves the configuration unchanged", func(t *testing.T) {
+		g := NewWithT(t)
+		_, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay, updated.Version)
+		g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+		for _, patch := range []models.PerformanceServiceConfigurationPatch{{RetentionPeriod: &oneDay.RetentionPeriod}, {}} {
+			_, err = repository.PatchPerformanceServiceConfiguration(ctx, patch, updated.Version)
+			g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+		}
+		saved, err := repository.GetPerformanceServiceConfiguration(ctx)
+		requireDatabaseSuccess(t, err)
+		g.Expect(saved).To(Equal(current))
+	})
+
+	t.Run("replace and merge extensions", func(t *testing.T) {
+		g := NewWithT(t)
+		replacement := models.PerformanceServiceConfiguration{
+			RetentionPeriod: fortnight,
+			Extensions: map[string]any{
+				"nested": map[string]any{"keep": largeID, "remove": true},
+				"list":   []any{"old", "values"},
+			},
+		}
+		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, updated.Version, current.Version)
+		requireDatabaseSuccess(t, err)
+		replacement.Version = current.Version + 1
+		g.Expect(saved).To(Equal(&replacement))
+
+		edit := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{
+			"nested": map[string]any{"remove": nil, "new": true},
+			"list":   []any{"replacement"},
+		})}
+		merged, err := repository.PatchPerformanceServiceConfiguration(ctx, edit)
+		requireDatabaseSuccess(t, err)
+		g.Expect(merged.RetentionPeriod).To(Equal(fortnight))
+		g.Expect(merged.Extensions).To(Equal(models.Extensions{
+			"nested": map[string]any{"keep": largeID, "new": true},
+			"list":   []any{"replacement"},
+		}))
+
+		absent, err := repository.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: fortnight})
+		requireDatabaseSuccess(t, err)
+		g.Expect(absent.Extensions).To(BeNil())
+		emptyMap := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{})}
+		empty, err := repository.PatchPerformanceServiceConfiguration(ctx, emptyMap)
+		requireDatabaseSuccess(t, err)
+		g.Expect(empty.Extensions).To(Equal(models.Extensions{}))
+		clearAll := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullNullable[map[string]any]()}
+		cleared, err := repository.PatchPerformanceServiceConfiguration(ctx, clearAll)
+		requireDatabaseSuccess(t, err)
+		g.Expect(cleared.Extensions).To(BeNil())
+	})
+
+	t.Run("concurrent patches preserve both keys", func(t *testing.T) {
+		g := NewWithT(t)
+		var writes errgroup.Group
+		start := make(chan struct{})
+		for _, key := range []string{"first", "second"} {
+			writes.Go(func() error {
+				<-start
+				patch := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{key: true})}
+				if _, err := repository.PatchPerformanceServiceConfiguration(ctx, patch); err != nil {
+					return fmt.Errorf("patch extension %q: %w", key, err)
+				}
+				return nil
+			})
+		}
+		close(start)
+		requireDatabaseSuccess(t, writes.Wait())
+		config, err := repository.GetPerformanceServiceConfiguration(ctx)
+		requireDatabaseSuccess(t, err)
+		g.Expect(config.Extensions).To(HaveKeyWithValue("first", true))
+		g.Expect(config.Extensions).To(HaveKeyWithValue("second", true))
+	})
+
+	requireDatabaseSuccess(t, runner.Down())
+	var removed bool
+	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
+	requireDatabaseSuccess(t, err)
+	g.Expect(removed).To(BeTrue())
+}
