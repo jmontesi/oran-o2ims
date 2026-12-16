@@ -1,0 +1,1345 @@
+---
+openapi: 3.0.3
+info:
+  title: O2IMS Infrastructure Performance API
+  version: 2.3.0
+  description: Virtual measurement jobs over ACM Thanos. Dictionaries are served by the performance service. The PoC supports NOTIFICATION and STREAM contracts. FILE subscriptions are rejected with HTTP 400.
+paths:
+
+  /O2ims_infrastructurePerformance/api_versions:
+    get:
+      operationId: getAllVersions
+      summary: Discover supported performance API versions
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/APIVersions"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/api_versions:
+    get:
+      operationId: getMinorVersions
+      summary: Discover supported v2 versions
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/APIVersions"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/measurementJobs:
+    get:
+      operationId: listMeasurementJobs
+      summary: List virtual measurement jobs
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/filter"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      - $ref: "#/components/parameters/nextPage"
+      responses:
+        '200':
+          description: Success
+          headers:
+            Link:
+              description: Continuation URI with rel=next, when another page exists.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeasurementJob"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    post:
+      operationId: createMeasurementJob
+      summary: Create a virtual measurement job
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeasurementJobRequest"
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+            Location:
+              description: URI of the new resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeasurementJob"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}:
+    parameters:
+    - name: measurementJobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getMeasurementJob
+      summary: Read a measurement job
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeasurementJob"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    patch:
+      operationId: patchMeasurementJob
+      summary: Update a consumer-created job
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      parameters:
+      - $ref: "#/components/parameters/ifMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/MeasurementJobUpdate"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeasurementJob"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '412':
+          $ref: "#/components/responses/Error412"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    delete:
+      operationId: deleteMeasurementJob
+      summary: Deprecate a suspended consumer-created job
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/suspend:
+    parameters:
+    - name: measurementJobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: suspendMeasurementJob
+      summary: Suspend job evaluation
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeasurementJobSuspendRequest"
+      responses:
+        '202':
+          description: Accepted
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/resume:
+    parameters:
+    - name: measurementJobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: resumeMeasurementJob
+      summary: Resume job evaluation
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      responses:
+        '202':
+          description: Accepted
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration:
+    get:
+      operationId: getServiceConfiguration
+      summary: Read the performance service configuration
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      - oauth2:
+        - role:o2ims-reader
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceServiceConfiguration"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    put:
+      operationId: putServiceConfiguration
+      summary: Replace the service configuration
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      parameters:
+      - $ref: "#/components/parameters/ifMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerformanceServiceConfiguration"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceServiceConfiguration"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '412':
+          $ref: "#/components/responses/Error412"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    patch:
+      operationId: patchServiceConfiguration
+      summary: Update service configuration fields
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-maintainer
+      parameters:
+      - $ref: "#/components/parameters/ifMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PerformanceServiceConfigurationPatch"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceServiceConfiguration"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '412':
+          $ref: "#/components/responses/Error412"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/performanceSubscriptions:
+    get:
+      operationId: listSubscriptions
+      summary: List performance subscriptions
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-subscriber
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/filter"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      - $ref: "#/components/parameters/nextPage"
+      responses:
+        '200':
+          description: Success
+          headers:
+            Link:
+              description: Continuation URI with rel=next, when another page exists.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformanceSubscriptionInfo"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    post:
+      operationId: createSubscription
+      summary: Subscribe to performance reports
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-subscriber
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerformanceSubscriptionData"
+      callbacks:
+        measurementReport:
+          "{$request.body#/callback}":
+            post:
+              summary: Deliver a NOTIFICATION report to the subscriber.
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      $ref: "#/components/schemas/PerformanceMeasurementReport"
+              responses:
+                '204':
+                  description: Report accepted.
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+            Location:
+              description: URI of the new resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceSubscriptionInfo"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/performanceSubscriptions/{performanceSubscriptionId}:
+    parameters:
+    - name: performanceSubscriptionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getSubscription
+      summary: Read a performance subscription
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-subscriber
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceSubscriptionInfo"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    patch:
+      operationId: patchSubscription
+      summary: Update a performance subscription
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-subscriber
+      parameters:
+      - $ref: "#/components/parameters/ifMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PerformanceSubscriptionUpdate"
+      responses:
+        '200':
+          description: Success
+          headers:
+            ETag:
+              description: Current representation version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceSubscriptionInfo"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '412':
+          $ref: "#/components/responses/Error412"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+    delete:
+      operationId: deleteSubscription
+      summary: Remove a performance subscription
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-subscriber
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/performanceDictionaries:
+    get:
+      operationId: listDictionaries
+      summary: List performance dictionaries
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/filter"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      - $ref: "#/components/parameters/nextPage"
+      responses:
+        '200':
+          description: Success
+          headers:
+            Link:
+              description: Continuation URI with rel=next, when another page exists.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformanceDictionary"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+  /O2ims_infrastructurePerformance/v2/performanceDictionaries/{performanceDictionaryId}:
+    parameters:
+    - name: performanceDictionaryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getDictionary
+      summary: Read a performance dictionary
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/allFields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/fields"
+      - $ref: "../../common/api/openapi.yaml#/components/parameters/excludeFields"
+      - $ref: "#/components/parameters/excludeDefault"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceDictionary"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '501':
+          $ref: "#/components/responses/Error501"
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://keycloak.example.com/realms/oran/protocol/openid-connect/token
+          scopes:
+            role:o2ims-admin: O2IMS admin
+            role:o2ims-reader: O2IMS reader
+            role:o2ims-maintainer: O2IMS maintainer
+            role:o2ims-subscriber: O2IMS subscriber
+  parameters:
+    excludeDefault:
+      name: exclude_default
+      in: query
+      description: Exclude attributes normally returned by default.
+      schema:
+        type: string
+        nullable: true
+    nextPage:
+      name: nextpage_opaque_marker
+      in: query
+      description: Opaque continuation token supplied in the previous Link header.
+      schema:
+        type: string
+    ifMatch:
+      name: If-Match
+      in: header
+      description: Apply only if the entity tag matches.
+      schema:
+        type: string
+  responses:
+
+    Error400:
+      description: Invalid request or unsupported delivery mechanism
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error401:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error404:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error409:
+      description: Conflicting job state
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error412:
+      description: Entity tag mismatch
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error500:
+      description: Internal server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+    Error501:
+      description: Operation not implemented in the PoC skeleton
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+
+    ResourceScopeCriteria:
+      type: object
+      properties:
+        objectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        resourceId:
+          type: string
+          format: uuid
+        resourceTypeId:
+          type: string
+          format: uuid
+        resourcePoolId:
+          type: string
+          format: uuid
+        nodeClusterId:
+          type: string
+          format: uuid
+        nodeClusterTypeId:
+          type: string
+          format: uuid
+        clusterResourceId:
+          type: string
+          format: uuid
+        clusterResourceTypeId:
+          type: string
+          format: uuid
+      description: AND-combined selectors in the owning inventory namespace. Expand only to provisioned targets.
+      additionalProperties: false
+
+    ObjectClass:
+      type: string
+      enum:
+      - oran.o2ims.cluster.NodeCluster
+      - oran.o2ims.cluster.ClusterResource
+      - oran.o2ims.resource.Resource
+
+    MeasurementSelectionCriteria:
+      type: object
+      additionalProperties:
+        type: string
+      description: Dictionary selectors such as measurementGroup and measurementName.
+
+    MeasurementJobRequest:
+      type: object
+      required:
+      - collectionInterval
+      - measurementSelectionCriteria
+      properties:
+        consumerPerformanceJobId:
+          type: string
+        collectionInterval:
+          type: integer
+          minimum: 1
+          description: Evaluation step in seconds, bounded below by the effective ACM collection interval.
+        resourceScopeCriteria:
+          $ref: "#/components/schemas/ResourceScopeCriteria"
+        measurementSelectionCriteria:
+          $ref: "#/components/schemas/MeasurementSelectionCriteria"
+        extensions:
+          type: object
+          additionalProperties: true
+
+    MeasurementJobUpdate:
+      type: object
+      properties:
+        consumerPerformanceJobId:
+          type: string
+        collectionInterval:
+          type: integer
+          minimum: 1
+          description: Evaluation step in seconds, bounded below by the effective ACM collection interval.
+        resourceScopeCriteria:
+          $ref: "#/components/schemas/ResourceScopeCriteria"
+        measurementSelectionCriteria:
+          $ref: "#/components/schemas/MeasurementSelectionCriteria"
+        extensions:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+
+    MeasuredResource:
+      type: object
+      required:
+      - objectClass
+      - objectId
+      - objectTypeId
+      properties:
+        objectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        objectId:
+          type: string
+          format: uuid
+        objectTypeId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+          nullable: true
+        resourceTypeId:
+          type: string
+          format: uuid
+          nullable: true
+
+    CollectedMeasurement:
+      type: object
+      required:
+      - objectTypeId
+      - performanceMeasurementDefinitionId
+      - isCurrentlyMeasured
+      properties:
+        objectTypeId:
+          type: string
+          format: uuid
+        performanceMeasurementDefinitionId:
+          type: string
+          format: uuid
+        timeAdded:
+          type: array
+          items:
+            type: string
+            format: date-time
+        timeDeleted:
+          type: array
+          items:
+            type: string
+            format: date-time
+        isCurrentlyMeasured:
+          type: boolean
+
+    JobState:
+      type: string
+      enum:
+      - ACTIVE
+      - SUSPENDED
+      - DEPRECATED
+
+    JobStatus:
+      type: string
+      enum:
+      - RUNNING
+      - DEGRADED
+      - FAILED
+      - IDLE
+      - PENDING_DELETE
+
+    MeasurementJob:
+      allOf:
+      - $ref: "#/components/schemas/MeasurementJobRequest"
+      - type: object
+        required:
+        - performanceMeasurementJobId
+        - state
+        - status
+        - preinstalledJob
+        properties:
+          performanceMeasurementJobId:
+            type: string
+            format: uuid
+          state:
+            $ref: "#/components/schemas/JobState"
+          status:
+            $ref: "#/components/schemas/JobStatus"
+          preinstalledJob:
+            type: boolean
+          qualifiedResourceTypes:
+            type: array
+            items:
+              type: string
+              format: uuid
+          measuredResources:
+            type: array
+            items:
+              $ref: "#/components/schemas/MeasuredResource"
+          collectedMeasurements:
+            type: array
+            items:
+              $ref: "#/components/schemas/CollectedMeasurement"
+
+    MeasurementJobSuspendRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+      description: Optional suspension window. An omitted end leaves the job suspended until resumed.
+
+    PerformanceServiceConfiguration:
+      type: object
+      required:
+      - retentionPeriod
+      properties:
+        retentionPeriod:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Configured retention in days. Reportable history also depends on ACM Thanos retention.
+        extensions:
+          type: object
+          additionalProperties: true
+
+    PerformanceServiceConfigurationPatch:
+      type: object
+      properties:
+        retentionPeriod:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Configured retention in days. Reportable history also depends on ACM Thanos retention.
+        extensions:
+          type: object
+          additionalProperties: true
+          nullable: true
+      additionalProperties: false
+
+    PerformanceSubscriptionCriteria:
+      type: object
+      properties:
+        jobCriteria:
+          type: array
+          items:
+            type: string
+            format: uuid
+        resourceTypeCriteria:
+          type: array
+          items:
+            type: string
+            format: uuid
+        resourceCriteria:
+          type: array
+          items:
+            type: string
+            format: uuid
+        measurementCriteria:
+          type: array
+          items:
+            type: string
+            format: uuid
+      description: Intersect the supplied job, type, object and measurement definition criteria.
+
+    PerformanceReportingFrequency:
+      type: object
+      required:
+      - subscriptionMode
+      properties:
+        subscriptionMode:
+          type: string
+          enum:
+          - TARGET_DEFINED
+          - ON_CHANGE
+          - SAMPLE
+        reportInterval:
+          type: integer
+          minimum: 1
+          description: Seconds.
+        suppressRedundant:
+          type: boolean
+        heartbeatInterval:
+          type: integer
+          minimum: 1
+          description: Seconds.
+
+    ReportDeliveryMechanism:
+      type: string
+      enum:
+      - NOTIFICATION
+      - STREAM
+
+    PerformanceSubscriptionData:
+      type: object
+      required:
+      - reportDeliveryMechanism
+      - measurementReportingFrequency
+      - subscriptionCriteria
+      properties:
+        consumerPerformanceSubscriptionId:
+          type: string
+        subscriptionCriteria:
+          $ref: "#/components/schemas/PerformanceSubscriptionCriteria"
+        reportDeliveryMechanism:
+          $ref: "#/components/schemas/ReportDeliveryMechanism"
+        measurementReportingFrequency:
+          $ref: "#/components/schemas/PerformanceReportingFrequency"
+        callback:
+          type: string
+          format: uri
+          description: SMO webhook address for NOTIFICATION delivery.
+        extensions:
+          type: object
+          additionalProperties: true
+      anyOf:
+      - type: object
+        properties:
+          reportDeliveryMechanism:
+            type: string
+            enum:
+            - STREAM
+      - required:
+        - callback
+
+    PerformanceSubscriptionUpdate:
+      type: object
+      properties:
+        consumerPerformanceSubscriptionId:
+          type: string
+        subscriptionCriteria:
+          $ref: "#/components/schemas/PerformanceSubscriptionCriteria"
+        reportDeliveryMechanism:
+          $ref: "#/components/schemas/ReportDeliveryMechanism"
+        measurementReportingFrequency:
+          $ref: "#/components/schemas/PerformanceReportingFrequency"
+        callback:
+          type: string
+          format: uri
+          description: SMO webhook address for NOTIFICATION delivery.
+        extensions:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+
+    PerformanceSubscriptionInfo:
+      allOf:
+      - $ref: "#/components/schemas/PerformanceSubscriptionData"
+      - type: object
+        required:
+        - performanceSubscriptionId
+        properties:
+          performanceSubscriptionId:
+            type: string
+            format: uuid
+
+    MeasurementDefinition:
+      type: object
+      required:
+      - performanceMeasureDefinitionId
+      - performanceMeasureId
+      - measurementName
+      - measureObjectClass
+      properties:
+        performanceMeasureDefinitionId:
+          type: string
+          format: uuid
+        performanceMeasureId:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        measurementName:
+          type: string
+        collectionMethod:
+          type: string
+        measurementUnit:
+          type: string
+        measureObjectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        description:
+          type: string
+
+    PerformanceDictionary:
+      type: object
+      required:
+      - performanceDictionaryId
+      - objectTypeId
+      - measureObjectClass
+      - performanceMeasureDefinitions
+      properties:
+        performanceDictionaryId:
+          type: string
+          format: uuid
+        objectTypeId:
+          type: string
+          format: uuid
+        measureObjectClass:
+          $ref: "#/components/schemas/ObjectClass"
+        performanceMeasureDefinitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementDefinition"
+
+    MeasurementValueExtensions:
+      type: object
+      properties:
+        measurementDimensions:
+          type: object
+          additionalProperties:
+            type: string
+          description: Dictionary-selected sub-resource labels, for example device or mountpoint.
+        dataStatus:
+          type: string
+          enum:
+          - DATA_UNAVAILABLE
+        unavailableScope:
+          type: string
+          enum:
+          - MEASURE
+          - RESOURCE
+        measurementTypeId:
+          type: string
+          format: uuid
+      anyOf:
+      - not:
+          required:
+          - unavailableScope
+      - properties:
+          unavailableScope:
+            enum:
+            - RESOURCE
+            type: string
+      - required:
+        - measurementTypeId
+
+    MeasurementValue:
+      type: object
+      required:
+      - isSuspect
+      properties:
+        performanceMeasureName:
+          type: string
+        performanceMeasurementId:
+          type: integer
+          format: int64
+          minimum: 0
+        measurementCollectionTime:
+          type: string
+          format: date-time
+          description: Verified source sample timestamp.
+        value:
+          description: Measurement in dictionary units.
+          x-go-type: json.RawMessage
+        isSuspect:
+          type: boolean
+        extensions:
+          $ref: "#/components/schemas/MeasurementValueExtensions"
+      description: A verified sample, or an explicit DATA_UNAVAILABLE indicator when no source value or time exists.
+      anyOf:
+      - required:
+        - measurementCollectionTime
+        - value
+        anyOf:
+        - required:
+          - performanceMeasureName
+        - required:
+          - performanceMeasurementId
+      - required:
+        - extensions
+        properties:
+          extensions:
+            type: object
+            required:
+            - dataStatus
+            - unavailableScope
+
+    ResourceReport:
+      allOf:
+      - $ref: "#/components/schemas/MeasuredResource"
+      - type: object
+        required:
+        - measurementValues
+        properties:
+          measurementValues:
+            type: array
+            minItems: 1
+            items:
+              $ref: "#/components/schemas/MeasurementValue"
+
+    JobReport:
+      type: object
+      required:
+      - performanceJobId
+      - measuredResources
+      properties:
+        performanceJobId:
+          type: string
+          format: uuid
+        consumerJobId:
+          type: string
+        measuredResources:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ResourceReport"
+
+    PerformanceMeasurementReport:
+      type: object
+      required:
+      - globalCloudId
+      - notificationTime
+      - performanceSubscriptionId
+      - jobReports
+      properties:
+        globalCloudId:
+          type: string
+          format: uuid
+        notificationTime:
+          type: string
+          format: date-time
+        performanceSubscriptionId:
+          type: string
+          format: uuid
+        consumerPerformanceSubscriptionId:
+          type: string
+        jobReports:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/JobReport"
+externalDocs:
+  description: O-RAN O2IMS Interface v13.00, clause 3.7
+  url: https://www.o-ran.org/specifications
