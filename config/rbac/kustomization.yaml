@@ -13,6 +13,7 @@ resources:
 - role_binding.yaml
 - rolebinding_manager.yaml
 # Service-specific ClusterRoles
+- clusterrole_performance_server.yaml
 - clusterrole_alarms_server.yaml
 - role_alarms_server.yaml
 - rolebinding_alarms_server.yaml

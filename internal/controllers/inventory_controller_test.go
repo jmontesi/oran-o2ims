@@ -167,6 +167,7 @@ var _ = Describe("Inventory Controller", func() {
 				makePod(ns.Name, ctlrutils.InventoryResourceServerName),
 				makePod(ns.Name, ctlrutils.InventoryClusterServerName),
 				makePod(ns.Name, ctlrutils.InventoryAlarmServerName),
+				makePod(ns.Name, ctlrutils.InventoryPerformanceServerName),
 				makePod(ns.Name, ctlrutils.InventoryArtifactsServerName),
 				makePod(ns.Name, ctlrutils.InventoryProvisioningServerName),
 				makePod(ns.Name, ctlrutils.HardwareManagerServerName),
@@ -299,6 +300,10 @@ var _ = Describe("Inventory Controller", func() {
 		Entry(
 			"Check for presence of all servers",
 			[]client.Object{
+				&corev1.Secret{
+					ObjectMeta: metav1.ObjectMeta{Name: ctlrutils.InventoryDatabaseServerName + "-passwords", Namespace: ctlrutils.InventoryNamespace},
+					Data:       map[string][]byte{ctlrutils.AlarmsPasswordEnvName: []byte("existing")},
+				},
 				&inventoryv1alpha1.Inventory{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:              "oran-o2ims-sample-1",
@@ -338,6 +343,28 @@ var _ = Describe("Inventory Controller", func() {
 					},
 					clusterDeployment)
 				Expect(err).ToNot(HaveOccurred())
+
+				performance := &appsv1.Deployment{}
+				err = reconciler.Client.Get(context.TODO(), types.NamespacedName{
+					Name: ctlrutils.InventoryPerformanceServerName, Namespace: ctlrutils.InventoryNamespace,
+				}, performance)
+				Expect(err).ToNot(HaveOccurred())
+				pod := performance.Spec.Template.Spec
+				Expect(pod.Containers[0].Args[:2]).To(Equal([]string{"performance-server", "serve"}))
+				Expect(pod.InitContainers[0].Args).To(Equal([]string{"performance-server", "migrate"}))
+				Expect(pod.Containers[0].ReadinessProbe.HTTPGet.Path).To(Equal("/healthz"))
+				Expect(pod.ServiceAccountName).To(ContainSubstring("performance-server"))
+				passwords := &corev1.Secret{}
+				key := client.ObjectKey{Name: ctlrutils.InventoryDatabaseServerName + "-passwords", Namespace: ctlrutils.InventoryNamespace}
+				Expect(reconciler.Client.Get(context.TODO(), key, passwords)).To(Succeed())
+				Expect(passwords.Data[ctlrutils.AlarmsPasswordEnvName]).To(Equal([]byte("existing")))
+				Expect(passwords.Data[ctlrutils.PerformancePasswordEnvName]).ToNot(BeEmpty())
+				Expect(pod.InitContainers[0].Env).To(ContainElement(HaveField("Name", ctlrutils.PerformancePasswordEnvName)))
+				ingress := &networkingv1.Ingress{}
+				Expect(reconciler.Client.Get(context.TODO(), client.ObjectKey{Name: ctlrutils.IngressName, Namespace: ctlrutils.InventoryNamespace}, ingress)).To(Succeed())
+				Expect(ingress.Spec.Rules[0].HTTP.Paths).To(ContainElement(SatisfyAll(
+					HaveField("Path", constants.O2IMSPerformanceAPIPath),
+					HaveField("Backend.Service.Name", ctlrutils.InventoryPerformanceServerName))))
 
 				// Check that the alarms server exists.
 				alarmsDeployment := &appsv1.Deployment{}
@@ -454,6 +481,7 @@ var _ = Describe("Inventory Controller", func() {
 					ctlrutils.InventoryResourceServerName,
 					ctlrutils.InventoryClusterServerName,
 					ctlrutils.InventoryAlarmServerName,
+					ctlrutils.InventoryPerformanceServerName,
 					ctlrutils.InventoryArtifactsServerName,
 					ctlrutils.InventoryProvisioningServerName,
 					ctlrutils.HardwareManagerServerName,
@@ -765,6 +793,7 @@ var _ = Describe("Inventory readiness status", func() {
 		Entry("resource server", ctlrutils.InventoryResourceServerName),
 		Entry("cluster server", ctlrutils.InventoryClusterServerName),
 		Entry("alarms server", ctlrutils.InventoryAlarmServerName),
+		Entry("performance server", ctlrutils.InventoryPerformanceServerName),
 		Entry("artifacts server", ctlrutils.InventoryArtifactsServerName),
 		Entry("provisioning server", ctlrutils.InventoryProvisioningServerName),
 		Entry("database", ctlrutils.InventoryDatabaseServerName),

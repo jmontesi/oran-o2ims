@@ -15,7 +15,7 @@ log() {
 }
 
 # gather_resource collects all instances of a resource type across all namespaces.
-# Args: $1=resource_type, $2=output_subdirectory
+# Args: $1=resource_type, $2=output_subdirectory, $3=optional label selector
 gather_resource() {
     local resource="$1"
     local output_dir="${BASE_DIR}/$2"
@@ -23,8 +23,13 @@ gather_resource() {
 
     log "Collecting ${resource}..."
 
+    local selector_args=()
+    if [ -n "${3:-}" ]; then
+        selector_args+=(--selector "$3")
+    fi
+
     local items
-    items=$(oc get "${resource}" --all-namespaces -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name --no-headers 2>/dev/null) || true
+    items=$(oc get "${resource}" "${selector_args[@]}" --all-namespaces -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name --no-headers 2>/dev/null) || true
 
     if [ -z "${items}" ]; then
         log "  No ${resource} found"
@@ -90,7 +95,7 @@ gather_bmh_preprovisioning_secrets() {
 }
 
 # gather_pod_logs collects current and previous logs for all pods in a namespace.
-# Args: $1=namespace, $2=output_subdirectory [, $3=label_selector (optional)]
+# Args: $1=namespace, $2=output_subdirectory, $3=optional label selector [, $3=label_selector (optional)]
 gather_pod_logs() {
     local ns="$1"
     local output_dir="${BASE_DIR}/logs/$2"
@@ -159,6 +164,8 @@ gather_resource "nodeallocationrequests.clcm.openshift.io" "clcm/nodeallocationr
 gather_resource "allocatednodes.clcm.openshift.io" "clcm/allocatednodes"
 
 # O-Cloud Manager CRDs - ocloud.openshift.io
+gather_resource "deployments.apps" "performance/deployments" "app=performance-server"
+gather_resource "services" "performance/services" "app=performance-server"
 gather_resource "inventories.ocloud.openshift.io" "ocloud/inventories"
 gather_resource "locations.ocloud.openshift.io" "ocloud/locations"
 gather_resource "ocloudsites.ocloud.openshift.io" "ocloud/ocloudsites"

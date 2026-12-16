@@ -6,81 +6,62 @@ SPDX-License-Identifier: Apache-2.0
 
 # Performance server PoC
 
-The local CNF-30141 skeleton serves v2.3.0 discovery at
+The Inventory controller runs `performance-server migrate` in the init container
+and `performance-server serve` in the application container. The HTTPS listener
+serves `/healthz` and O2 version discovery at
 `/O2ims_infrastructurePerformance/api_versions` and
-`/O2ims_infrastructurePerformance/v2/api_versions`. The remaining routes
-validate incoming requests and return HTTP 501 with a problem document.
-The authenticated HTTPS listener uses the same hub credentials, TLS and
-middleware as the other O2 services.
+`/O2ims_infrastructurePerformance/v2/api_versions`. The remaining operations
+validate requests and return HTTP 501 pending their implementation.
 
 ## Workstreams
 
-- **A · Persistence and deployment.** `internal/db/repo.Repository` owns jobs,
-  collected-measurement history, configuration, subscriptions and the outbox.
-  Extend the embedded `000001_baseline` migration. Configuration persistence
-  already supports conditional writes. Operator deployment, service account,
-  ingress and database provisioning are follow-up work.
-- **B · Query path.** `internal/pmdictionary.Catalog` supplies definitions,
-  recipes, availability and Tier-0 jobs. `internal/resolver.ScopeResolver`
-  expands managed inventory into targets. `internal/thanos.Evaluator` returns
-  dimensional samples and coverage per evaluation window.
-- **C · API and reporting.** Inject collaborators through
-  `api.PerformanceServerConfig`. `internal/reporter.Reporter` owns scheduling
-  and per-series watermarks. Both transports implement `reporter.Delivery`.
-  In `internal/notifier_provider`, `OutboxDelivery` enqueues webhook reports
-  and `StreamProducer` owns sessions. `internal/alarms.AlarmReporter`
-  correlates raises and clears by job ID and alarm kind.
-
-## PoC contract decisions
-
-- The performance API owns both dictionary routes. The maintained dictionary
-  and mapping drafts live with the proposal. Filter advertised recipes using
-  the default and custom allowlists, then verify source bindings in Thanos.
-  Exclude the hub as a reporting target. It can collect Ironic data for a
-  provisioned physical server.
-- The evaluator must verify the source time of each contributing sample.
-  For a composite value, `VerifiedSampleTime` returns the oldest contributing
-  timestamp within the allowed skew. Missing or unverifiable inputs produce
-  unavailable coverage. Report emission time is recorded separately.
-- The wire payload carries labels in `extensions.measurementDimensions`.
-  Use the recipe's keep-list before constructing a series key. This preserves
-  device and mount identities and allows a semantic workload label such as
-  `pod` or `job` when the recipe requires it.
-- Run a single active reporter. Update its in-memory watermark after successful
-  delivery or durable enqueue. Data values stay in Thanos. PostgreSQL stores
-  job bookkeeping and reports awaiting webhook delivery.
-- NOTIFICATION and STREAM share a report schema. FILE requests receive HTTP
-  400. Stream transport, live queries, job alarm calls and reporter scheduling
-  are implementation work behind the interfaces.
+- **Persistence and deployment.** The operator provisions the service,
+  credentials, PostgreSQL database and migration, ingress, monitoring and
+  service account. Configuration persistence supports conditional writes.
+  Implement job, collected-measurement, subscription and notification-outbox
+  operations against the shared repository interface.
+- **Catalog, scope and queries.** Start P2a with one KubernetesNode CPU measure,
+  resolve it through the shared cluster and inventory clients, and verify its
+  value and attribution. P2b adds the versioned catalog, filtered at startup
+  and on changes to the two ACM allowlist ConfigMaps. Keep definitions needing
+  the deferred raw-read path out of the advertised catalog. The resource API
+  serves dictionaries for physical resource types. The cluster API serves
+  them for node cluster and cluster resource types. Each also exposes a
+  by-ID read for dictionaries in its own layer. The discovery routes currently
+  return 501. The draft dictionaries shipped with the proposal need validation.
+- **Job lifecycle and reporting.** P3 implements lifecycle and configuration
+  writes. Read the MCO interval directly on job changes and evaluation ticks
+  using the injected `PerformanceServerConfig.CollectionInterval` function.
+  Reject sub-floor requests and clamp existing jobs if the floor rises.
+  Evaluate ordinary and multi-input measures with one PromQL range expression
+  per recipe. Use the evaluation instant for `measurementCollectionTime`.
+  P4 adds single-active reporting, in-memory per-series change and heartbeat
+  state, callback validation and NOTIFICATION delivery through the outbox.
+  Report missing coverage using job status and DATA_UNAVAILABLE. FILE and
+  STREAM are P5 features. The MVP rejects both with HTTP 400.
+  P4 adds the subscription adapter in `internal/notifier_provider/subscription.go`
+  and the PostgreSQL outbox listener in `internal/listener/pg_listener.go`.
 
 ## Running and regenerating
 
-`performance-server serve` accepts the standard listener, OAuth, TLS and
-global cloud ID flags. Set `--thanos-querier-url` or
-`PERFORMANCE_THANOS_QUERIER_URL` to select the in-cluster query endpoint.
-Set `--collection-interval-floor` or `PERFORMANCE_COLLECTION_INTERVAL_FLOOR`
-for the effective ACM interval (default `5m`). Explicit flags take precedence.
-The operator does not watch the MultiClusterObservability CRD.
+Use `--thanos-querier-url` or `PERFORMANCE_THANOS_QUERIER_URL` to select the
+query endpoint. Use `--mco-name` if the hub uses a name other than
+`observability`. ACM sets the collection floor via
+`MultiClusterObservability.spec.observabilityAddonSpec.interval` in seconds.
+An omitted interval defaults to 300 seconds. The service can start without the
+MCO CRD. Migrations use `ORAN_O2IMS_PERFORMANCE_PASSWORD`.
 
-`performance-server migrate` applies the embedded baseline to the
-`performance` database as the `performance` user. Set
-`ORAN_O2IMS_PERFORMANCE_PASSWORD` in the migration environment.
-
-Run generation from the repository root with the Go version declared in
-`go.mod`. Its standard library determines the compressed OpenAPI bytes.
+Use the Go version in `go.mod` for reproducible embedded OpenAPI documents.
 
 ```sh
-make mock-gen
-PATH="$PWD/bin:$PATH" go generate ./internal/service/performance/...
+make go-generate generate manifests bundle
 go test ./internal/service/performance/...
 ```
 
-Set `PERFORMANCE_TEST_DATABASE_URL` to a disposable PostgreSQL database to
-include the up/down migration, version checks and outbox cleanup tests.
+Set `PERFORMANCE_TEST_DATABASE_URL` to a disposable database to exercise the
+PostgreSQL migration and constraints.
 
-The PoC uses the merged proposal, the fork's configuration persistence,
-and Brandon Palm's shared client and server startup changes.
-[Proposal](../../../docs/proposals/o2-ims-performance/o2ims-performance.md) ·
-[Fork PR #1](https://github.com/jmontesi/oran-o2ims/pull/1) ·
+[Design and phasing](../../../docs/proposals/o2-ims-performance/o2ims-performance.md) ·
+[Configuration persistence](https://github.com/jmontesi/oran-o2ims/pull/1) ·
 [Shared clients](https://github.com/openshift-kni/oran-o2ims/pull/5494) ·
-[Shared server](https://github.com/openshift-kni/oran-o2ims/pull/5824)
+[Shared server runtime](https://github.com/openshift-kni/oran-o2ims/pull/5824)

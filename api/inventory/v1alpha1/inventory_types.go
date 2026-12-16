@@ -174,6 +174,7 @@ type InventorySpec struct {
 type UsedServerConfig struct {
 	ArtifactsServerUsedConfig    []string `json:"artifactsServerUsedConfig,omitempty"`
 	AlarmsServerUsedConfig       []string `json:"alarmsServerUsedConfig,omitempty"`
+	PerformanceServerUsedConfig  []string `json:"performanceServerUsedConfig,omitempty"`
 	ClusterServerUsedConfig      []string `json:"clusterServerUsedConfig,omitempty"`
 	ResourceServerUsedConfig     []string `json:"resourceServerUsedConfig,omitempty"`
 	ProvisioningServerUsedConfig []string `json:"provisioningServerUsedConfig,omitempty"`

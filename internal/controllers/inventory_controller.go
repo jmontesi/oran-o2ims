@@ -112,6 +112,7 @@ var inventoryServerNames = []string{
 	ctlrutils.InventoryResourceServerName,
 	ctlrutils.InventoryClusterServerName,
 	ctlrutils.InventoryAlarmServerName,
+	ctlrutils.InventoryPerformanceServerName,
 	ctlrutils.InventoryArtifactsServerName,
 	ctlrutils.InventoryProvisioningServerName,
 	ctlrutils.InventoryDatabaseServerName,
@@ -312,6 +313,20 @@ func (t *reconcilerTask) setupArtifactsServerConfig(ctx context.Context, default
 	}
 
 	return
+}
+
+func (t *reconcilerTask) setupPerformanceServerConfig(ctx context.Context) error {
+	const name = ctlrutils.InventoryPerformanceServerName
+	if err := t.createService(ctx, name, constants.DefaultServicePort, ctlrutils.DefaultServiceTargetPort); err != nil {
+		return fmt.Errorf("create performance service: %w", err)
+	}
+	if err := t.createNetworkPolicy(ctx, name, constants.DefaultServicePort, ExternalIngress); err != nil {
+		return fmt.Errorf("create performance network policy: %w", err)
+	}
+	if _, err := t.deployServer(ctx, name); err != nil {
+		return fmt.Errorf("deploy performance server: %w", err)
+	}
+	return nil
 }
 
 // setupAlarmServerConfig creates the resources necessary to start the Alarm Server.
@@ -737,6 +752,10 @@ func (t *reconcilerTask) run(ctx context.Context) (nextReconcile ctrl.Result, er
 		return
 	}
 
+	if err := t.setupPerformanceServerConfig(ctx); err != nil {
+		return nextReconcile, err
+	}
+
 	// Setup Artifacts Server
 	t.logger.InfoContext(ctx, "Setting up Artifacts Server")
 	nextReconcile, err = t.setupArtifactsServerConfig(ctx, nextReconcile)
@@ -992,6 +1011,13 @@ func (t *reconcilerTask) deployServer(ctx context.Context, serverName string) (c
 		},
 	}
 
+	if serverName == ctlrutils.InventoryPerformanceServerName {
+		deploymentSpec.Template.Spec.Containers[0].ReadinessProbe = &corev1.Probe{
+			ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{
+				Scheme: corev1.URISchemeHTTPS, Path: "/healthz", Port: intstr.FromInt32(constants.DefaultContainerPort),
+			}},
+		}
+	}
 	if ctlrutils.HasDatabase(serverName) {
 		deploymentSpec.Template.Spec.InitContainers = []corev1.Container{
 			{
@@ -1281,6 +1307,21 @@ func (t *reconcilerTask) createIngress(ctx context.Context) error {
 									},
 								},
 							},
+							{
+								Path: constants.O2IMSPerformanceAPIPath,
+								PathType: func() *networkingv1.PathType {
+									pathType := networkingv1.PathTypePrefix
+									return &pathType
+								}(),
+								Backend: networkingv1.IngressBackend{
+									Service: &networkingv1.IngressServiceBackend{
+										Name: ctlrutils.InventoryPerformanceServerName,
+										Port: networkingv1.ServiceBackendPort{
+											Name: ctlrutils.IngressPortName,
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -1401,6 +1442,10 @@ func (t *reconcilerTask) updateInventoryUsedConfigStatus(
 
 	if serverName == ctlrutils.InventoryAlarmServerName {
 		t.object.Status.UsedServerConfig.AlarmsServerUsedConfig = deploymentArgs
+	}
+
+	if serverName == ctlrutils.InventoryPerformanceServerName {
+		t.object.Status.UsedServerConfig.PerformanceServerUsedConfig = deploymentArgs
 	}
 
 	if serverName == ctlrutils.InventoryArtifactsServerName {
