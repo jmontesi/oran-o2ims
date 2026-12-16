@@ -7,14 +7,17 @@ SPDX-License-Identifier: Apache-2.0
 package repo
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
+	"github.com/stephenafamo/bob/dialect/psql/um"
+
 	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
@@ -36,27 +39,42 @@ type PerformanceRepository struct {
 }
 
 func (r *PerformanceRepository) GetPerformanceServiceConfiguration(ctx context.Context) (*models.PerformanceServiceConfiguration, error) {
-	return r.getConfiguration(ctx, false, nil)
+	configs, err := svcutils.FindAll[models.PerformanceServiceConfiguration](ctx, r.Db)
+	if err != nil {
+		return nil, err
+	}
+	if len(configs) == 0 {
+		return nil, svcutils.ErrNotFound
+	}
+	return &configs[0], nil
 }
 
 func (r *PerformanceRepository) getConfiguration(ctx context.Context, forUpdate bool, expectedVersions []int64) (*models.PerformanceServiceConfiguration, error) {
-	query := `SELECT retention_period, extensions, version FROM performance_service_configuration
-		WHERE id = 1 AND ($1::bigint[] IS NULL OR version = ANY($1))`
+	var config models.PerformanceServiceConfiguration
+	query := psql.Select(
+		sm.Columns(svcutils.GetAllDBTagsFromStruct(config).Columns()...),
+		sm.From(config.TableName()),
+		sm.Where(configurationFilter(expectedVersions)),
+	)
 	if forUpdate {
-		query += " FOR UPDATE"
+		query.Apply(sm.ForUpdate())
 	}
-	return decodePerformanceServiceConfigurationRow(r.Db.QueryRow(ctx, query, expectedVersions), expectedVersions != nil)
+	return r.queryConfiguration(ctx, query, expectedVersions)
 }
 
 func (r *PerformanceRepository) ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
 	if err := validateRetentionPeriod(&config.RetentionPeriod); err != nil {
 		return nil, err
 	}
-	row := r.Db.QueryRow(ctx, `UPDATE performance_service_configuration
-		SET retention_period = $1, extensions = $2, version = version + 1
-		WHERE id = 1 AND ($3::bigint[] IS NULL OR version = ANY($3))
-		RETURNING retention_period, extensions, version`, config.RetentionPeriod, config.Extensions, expectedVersions)
-	return decodePerformanceServiceConfigurationRow(row, expectedVersions != nil)
+	query := psql.Update(
+		um.Table(config.TableName()),
+		um.SetCol("retention_period").ToArg(config.RetentionPeriod),
+		um.SetCol("extensions").ToArg(config.Extensions),
+		um.SetCol("version").To(psql.Quote("version").Plus(psql.Arg(1))),
+		um.Where(configurationFilter(expectedVersions)),
+		um.Returning(svcutils.GetAllDBTagsFromStruct(config).Columns()...),
+	)
+	return r.queryConfiguration(ctx, query, expectedVersions)
 }
 
 func (r *PerformanceRepository) PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
@@ -90,26 +108,22 @@ func validateRetentionPeriod(days *int) error {
 	return nil
 }
 
-func decodePerformanceServiceConfigurationRow(row pgx.Row, conditional bool) (*models.PerformanceServiceConfiguration, error) {
-	var config models.PerformanceServiceConfiguration
-	var extensions []byte
-	err := row.Scan(&config.RetentionPeriod, &extensions, &config.Version)
-	if errors.Is(err, pgx.ErrNoRows) {
-		if conditional {
-			return nil, ErrPreconditionFailed
-		}
-		return nil, svcutils.ErrNotFound
+func configurationFilter(expectedVersions []int64) psql.Expression {
+	row := psql.Quote("id").EQ(psql.Arg(1))
+	if expectedVersions == nil {
+		return row
 	}
+	return psql.And(row, psql.Quote("version").EQ(psql.Any(psql.Arg(expectedVersions))))
+}
+
+func (r *PerformanceRepository) queryConfiguration(ctx context.Context, query bob.Query, expectedVersions []int64) (*models.PerformanceServiceConfiguration, error) {
+	sql, args, err := bob.Build(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("access performance service configuration: %w", err)
+		return nil, fmt.Errorf("build performance service configuration query: %w", err)
 	}
-	if extensions != nil {
-		// Keep arbitrary JSON integers exact when a later PATCH writes the map back.
-		decoder := json.NewDecoder(bytes.NewReader(extensions))
-		decoder.UseNumber()
-		if err := decoder.Decode(&config.Extensions); err != nil {
-			return nil, fmt.Errorf("decode performance service configuration extensions: %w", err)
-		}
+	config, err := svcutils.ExecuteCollectExactlyOneRow[models.PerformanceServiceConfiguration](ctx, r.Db, sql, args)
+	if expectedVersions != nil && errors.Is(err, svcutils.ErrNotFound) {
+		return nil, ErrPreconditionFailed
 	}
-	return &config, nil
+	return config, err
 }

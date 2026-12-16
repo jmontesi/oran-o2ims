@@ -141,7 +141,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 				"list":   []any{"old", "values"},
 			},
 		}
-		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, current.Version)
+		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, updated.Version, current.Version)
 		requireDatabaseSuccess(t, err)
 		replacement.Version = current.Version + 1
 		g.Expect(saved).To(Equal(&replacement))
@@ -153,7 +153,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		merged, err := repository.PatchPerformanceServiceConfiguration(ctx, edit)
 		requireDatabaseSuccess(t, err)
 		g.Expect(merged.RetentionPeriod).To(Equal(fortnight))
-		g.Expect(merged.Extensions).To(Equal(map[string]any{
+		g.Expect(merged.Extensions).To(Equal(models.Extensions{
 			"nested": map[string]any{"keep": largeID, "new": true},
 			"list":   []any{"replacement"},
 		}))
@@ -164,7 +164,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		emptyMap := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{})}
 		empty, err := repository.PatchPerformanceServiceConfiguration(ctx, emptyMap)
 		requireDatabaseSuccess(t, err)
-		g.Expect(empty.Extensions).To(Equal(map[string]any{}))
+		g.Expect(empty.Extensions).To(Equal(models.Extensions{}))
 		clearAll := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullNullable[map[string]any]()}
 		cleared, err := repository.PatchPerformanceServiceConfiguration(ctx, clearAll)
 		requireDatabaseSuccess(t, err)
