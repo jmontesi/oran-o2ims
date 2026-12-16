@@ -199,6 +199,32 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		g.Expect(config.Extensions).To(HaveKeyWithValue("second", true))
 	})
 
+	t.Run("virtual job bookkeeping and addressed outbox", func(t *testing.T) {
+		jobID, typeID, definitionID, subID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+		_, err := pool.Exec(ctx, "INSERT INTO measurement_job (id, definition, state, status) VALUES ($1,'{}','ACTIVE','RUNNING')", jobID)
+		requireDatabaseSuccess(t, err)
+		_, err = pool.Exec(ctx, "UPDATE measurement_job SET status = 'IDLE' WHERE id = $1", jobID)
+		var stateErr *pgconn.PgError
+		if !errors.As(err, &stateErr) || stateErr.Code != pgerrcode.CheckViolation {
+			t.Fatalf("invalid job state was accepted: %v", err)
+		}
+		_, err = pool.Exec(ctx, "INSERT INTO collected_measurement (job_id, object_type_id, definition_id, time_added, is_currently_measured) VALUES ($1,$2,$3,ARRAY[now()],true)", jobID, typeID, definitionID)
+		requireDatabaseSuccess(t, err)
+		_, err = pool.Exec(ctx, "INSERT INTO performance_subscription (id,definition) VALUES ($1,'{}')", subID)
+		requireDatabaseSuccess(t, err)
+		_, err = pool.Exec(ctx, "INSERT INTO notification_outbox (subscription_id,report) VALUES ($1,'{}')", subID)
+		requireDatabaseSuccess(t, err)
+		_, err = pool.Exec(ctx, "DELETE FROM performance_subscription WHERE id=$1", subID)
+		requireDatabaseSuccess(t, err)
+		_, err = pool.Exec(ctx, "DELETE FROM measurement_job WHERE id=$1", jobID)
+		requireDatabaseSuccess(t, err)
+		var remaining int
+		err = pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM collected_measurement) + (SELECT count(*) FROM notification_outbox)").Scan(&remaining)
+		requireDatabaseSuccess(t, err)
+		if remaining != 0 {
+			t.Fatalf("found %d orphaned records", remaining)
+		}
+	})
 	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
