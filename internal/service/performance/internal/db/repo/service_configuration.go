@@ -24,9 +24,13 @@ import (
 
 //go:generate mockgen -source=service_configuration.go -destination=generated/mock_repo.generated.go -package=generated
 
+// ErrInvalidRetentionPeriod indicates that the retention period is outside the supported range in days.
 var ErrInvalidRetentionPeriod = errors.New("invalid retention period")
+
+// ErrPreconditionFailed indicates that no configuration matched the supplied versions.
 var ErrPreconditionFailed = errors.New("performance service configuration version mismatch")
 
+// PerformanceServiceConfigurationRepository reads and updates the service's single configuration.
 // Omit expectedVersions for an unconditional write. Otherwise, one version must match.
 type PerformanceServiceConfigurationRepository interface {
 	GetPerformanceServiceConfiguration(ctx context.Context) (*models.PerformanceServiceConfiguration, error)
@@ -34,10 +38,14 @@ type PerformanceServiceConfigurationRepository interface {
 	PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error)
 }
 
+// PerformanceRepository stores the performance service configuration in PostgreSQL.
 type PerformanceRepository struct {
 	Db svcutils.DBQuery
 }
 
+var _ PerformanceServiceConfigurationRepository = (*PerformanceRepository)(nil)
+
+// GetPerformanceServiceConfiguration returns the current settings and their version.
 func (r *PerformanceRepository) GetPerformanceServiceConfiguration(ctx context.Context) (*models.PerformanceServiceConfiguration, error) {
 	configs, err := svcutils.FindAll[models.PerformanceServiceConfiguration](ctx, r.Db)
 	if err != nil {
@@ -62,6 +70,7 @@ func (r *PerformanceRepository) getConfiguration(ctx context.Context, forUpdate 
 	return r.queryConfiguration(ctx, query, expectedVersions)
 }
 
+// ReplacePerformanceServiceConfiguration replaces all settings and increments the stored version.
 func (r *PerformanceRepository) ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
 	if err := validateRetentionPeriod(&config.RetentionPeriod); err != nil {
 		return nil, err
@@ -77,6 +86,8 @@ func (r *PerformanceRepository) ReplacePerformanceServiceConfiguration(ctx conte
 	return r.queryConfiguration(ctx, query, expectedVersions)
 }
 
+// PatchPerformanceServiceConfiguration applies the supplied fields atomically.
+// An empty patch returns the current configuration at its existing version.
 func (r *PerformanceRepository) PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
 	if patch.RetentionPeriod == nil && !patch.Extensions.IsSpecified() {
 		return r.getConfiguration(ctx, false, expectedVersions)

@@ -18,9 +18,10 @@ import (
 
 // PerformanceServiceConfiguration holds the settings shared by all performance jobs.
 type PerformanceServiceConfiguration struct {
-	Version         int64      `db:"version" json:"-"` // Used for the HTTP ETag.
-	RetentionPeriod int        `db:"retention_period"` // days
-	Extensions      Extensions `db:"extensions"`
+	Version         int64 `db:"version" json:"-"` // Used for the HTTP ETag.
+	RetentionPeriod int   `db:"retention_period"` // days
+	// Numeric values read from the database use json.Number to preserve precision.
+	Extensions Extensions `db:"extensions"`
 }
 
 func (PerformanceServiceConfiguration) TableName() string  { return "performance_service_configuration" }

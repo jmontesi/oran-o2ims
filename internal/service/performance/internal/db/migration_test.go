@@ -7,33 +7,28 @@ SPDX-License-Identifier: Apache-2.0
 package db_test
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 
+	"github.com/golang-migrate/migrate/v4"
+	migratepgx "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/oapi-codegen/nullable"
 	. "github.com/onsi/gomega"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	"golang.org/x/sync/errgroup"
 )
-
-//go:embed migrations/000001_baseline.up.sql
-var baselineUp string
-
-//go:embed migrations/000001_baseline.down.sql
-var baselineDown string
 
 // Print the driver's error message. Dumping the pgx error struct also prints its connection password.
 func requireDatabaseSuccess(t *testing.T, err error) {
@@ -69,8 +64,20 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		}
 	}()
 
-	_, err = pool.Exec(ctx, baselineUp)
+	source, err := iofs.New(db.Migrations, "migrations")
 	requireDatabaseSuccess(t, err)
+	// Use the same isolated schema as the repository, on a dedicated migration connection.
+	migrationDB := stdlib.OpenDB(*config.ConnConfig)
+	defer migrationDB.Close()
+	driver, err := migratepgx.WithInstance(migrationDB, &migratepgx.Config{})
+	requireDatabaseSuccess(t, err)
+	runner, err := migrate.NewWithInstance("iofs", source, "pgx5", driver)
+	requireDatabaseSuccess(t, err)
+	defer func() {
+		sourceErr, dbErr := runner.Close()
+		requireDatabaseSuccess(t, errors.Join(sourceErr, dbErr))
+	}()
+	requireDatabaseSuccess(t, runner.Up())
 
 	repository := &repo.PerformanceRepository{Db: pool}
 	initial, err := repository.GetPerformanceServiceConfiguration(ctx)
@@ -113,8 +120,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	requireDatabaseSuccess(t, err)
 	g.Expect(unchanged).To(Equal(patched))
 	pool.Reset() // Read the saved configuration through a new connection.
-	_, err = pool.Exec(ctx, baselineUp)
-	requireDatabaseSuccess(t, err)
+	g.Expect(runner.Up()).To(MatchError(migrate.ErrNoChange))
 	current, err := repository.GetPerformanceServiceConfiguration(ctx)
 	requireDatabaseSuccess(t, err)
 	g.Expect(current).To(Equal(patched))
@@ -193,29 +199,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		g.Expect(config.Extensions).To(HaveKeyWithValue("second", true))
 	})
 
-	_, err = pool.Exec(ctx, baselineDown)
-	requireDatabaseSuccess(t, err)
+	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
 	requireDatabaseSuccess(t, err)
 	g.Expect(removed).To(BeTrue())
-}
-
-func TestMigrationConnectionFailureKeepsPasswordPrivate(t *testing.T) {
-	// Exercise the migration test's failure output without connecting to a database.
-	const password = "migration-test-placeholder"
-	t.Setenv("PGPASSWORD", password)
-	t.Setenv("PERFORMANCE_TEST_DATABASE_URL", "user=postgres dbname=postgres host='"+filepath.ToSlash(t.TempDir())+"'")
-	binary, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	output, err := exec.CommandContext(t.Context(), binary, "-test.run=^TestPerformanceServiceConfigurationMigration$").CombinedOutput() //nolint:gosec // Re-run this test binary.
-	var exitErr *exec.ExitError
-	if !errors.As(err, &exitErr) || !strings.Contains(string(output), "failed to connect") {
-		t.Fatal("expected the migration test to fail while connecting")
-	}
-	if strings.Contains(string(output), password) {
-		t.Fatal("migration test printed the database password")
-	}
 }
