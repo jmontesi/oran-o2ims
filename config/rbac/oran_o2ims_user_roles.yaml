@@ -49,6 +49,18 @@ rules:
   - /O2ims_infrastructureMonitoring/v2/alarmServiceConfiguration
   verbs:
   - get
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/api_versions
+  - /O2ims_infrastructurePerformance/v2/api_versions
+  - /O2ims_infrastructurePerformance/v2/measurementJobs
+  - /O2ims_infrastructurePerformance/v2/measurementJobs/*
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions/*
+  - /O2ims_infrastructurePerformance/v2/performanceDictionaries
+  - /O2ims_infrastructurePerformance/v2/performanceDictionaries/*
+  - /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration
+  verbs:
+  - get
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -63,6 +75,24 @@ rules:
   - patch
 - nonResourceURLs:
   - /O2ims_infrastructureMonitoring/v2/alarmServiceConfiguration
+  verbs:
+  - get
+  - patch
+  - update
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/measurementJobs
+  verbs:
+  - get
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/measurementJobs/*
+  verbs:
+  - get
+  - patch
+  - delete
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration
   verbs:
   - get
   - patch
@@ -89,13 +119,22 @@ rules:
   verbs:
   - get
   - delete
-# Dedicated patch rule for modifying an individual alarm subscription (RFC 7396 merge-patch).
-# Only the Monitoring alarmSubscriptions path supports PATCH; admin-role inherits this via the
-# subscriber-role aggregation label, while reader-role intentionally does not include patch.
+# Individual alarm subscriptions support RFC 7396 merge-patch.
 - nonResourceURLs:
   - /O2ims_infrastructureMonitoring/v2/alarmSubscriptions/*
   verbs:
   - patch
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions
+  verbs:
+  - get
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions/*
+  verbs:
+  - get
+  - patch
+  - delete
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
