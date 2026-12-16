@@ -48,7 +48,13 @@ packages:
   internal/service/common/server: 64
   internal/service/common/servercmd: 42
   internal/service/common/utils: 12
+  internal/service/performance/api: 100
+  internal/service/performance/cmd: 58
   internal/service/performance/internal/db/repo: 90
+  internal/service/performance/internal/notifier_provider: 100
+  internal/service/performance/internal/reporter: 100
+  internal/service/performance/internal/serviceconfig: 75
+  internal/service/performance/internal/thanos: 100
   internal/service/provisioning/api: 66
   internal/service/resources/api: 87
   internal/service/resources/db/models: 2
