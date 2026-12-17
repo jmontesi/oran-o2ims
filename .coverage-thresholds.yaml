@@ -50,6 +50,7 @@ packages:
   internal/service/common/utils: 12
   internal/service/performance/api: 100
   internal/service/performance/cmd: 58
+  internal/service/performance/internal/db/models: 75
   internal/service/performance/internal/db/repo: 90
   internal/service/performance/internal/notifier_provider: 100
   internal/service/performance/internal/reporter: 100
