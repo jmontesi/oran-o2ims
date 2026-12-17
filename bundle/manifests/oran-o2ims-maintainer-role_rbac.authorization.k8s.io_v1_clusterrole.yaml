@@ -16,3 +16,21 @@ rules:
   - get
   - patch
   - update
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/measurementJobs
+  verbs:
+  - get
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/measurementJobs/*
+  verbs:
+  - get
+  - patch
+  - delete
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration
+  verbs:
+  - get
+  - patch
+  - update

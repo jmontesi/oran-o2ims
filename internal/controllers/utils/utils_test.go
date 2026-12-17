@@ -1050,6 +1050,7 @@ var _ = Describe("Server predicate functions", func() {
 		InventoryDatabaseServerName,
 		InventoryClusterServerName,
 		InventoryAlarmServerName,
+		InventoryPerformanceServerName,
 		InventoryResourceServerName,
 		InventoryArtifactsServerName,
 		InventoryProvisioningServerName,
@@ -1125,6 +1126,7 @@ var _ = Describe("Server predicate functions", func() {
 			Expect(HasDatabase(InventoryResourceServerName)).To(BeTrue())
 			Expect(HasDatabase(InventoryClusterServerName)).To(BeTrue())
 			Expect(HasDatabase(InventoryAlarmServerName)).To(BeTrue())
+			Expect(HasDatabase(InventoryPerformanceServerName)).To(BeTrue())
 		})
 
 		It("returns false for servers without databases", func() {
@@ -1139,6 +1141,7 @@ var _ = Describe("Server predicate functions", func() {
 			Expect(NeedsOAuthAccess(InventoryResourceServerName)).To(BeTrue())
 			Expect(NeedsOAuthAccess(InventoryClusterServerName)).To(BeTrue())
 			Expect(NeedsOAuthAccess(InventoryAlarmServerName)).To(BeTrue())
+			Expect(NeedsOAuthAccess(InventoryPerformanceServerName)).To(BeTrue())
 			Expect(NeedsOAuthAccess(InventoryArtifactsServerName)).To(BeTrue())
 			Expect(NeedsOAuthAccess(InventoryProvisioningServerName)).To(BeTrue())
 		})

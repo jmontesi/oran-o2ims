@@ -10,6 +10,7 @@ package constants
 const (
 	O2IMSInventoryAPIPath    = "/O2ims_infrastructureInventory"
 	O2IMSClusterAPIPath      = "/O2ims_infrastructureCluster"
+	O2IMSPerformanceAPIPath  = "/O2ims_infrastructurePerformance"
 	O2IMSMonitoringAPIPath   = "/O2ims_infrastructureMonitoring"
 	O2IMSArtifactsAPIPath    = "/O2ims_infrastructureArtifacts"
 	O2IMSProvisioningAPIPath = "/O2ims_infrastructureProvisioning"
@@ -30,6 +31,7 @@ const (
 var (
 	O2IMSInventoryBaseURL           = O2IMSInventoryAPIPath + APIVersionV2
 	O2IMSClusterBaseURL             = O2IMSClusterAPIPath + APIVersionV1
+	O2IMSPerformanceBaseURL         = O2IMSPerformanceAPIPath + APIVersionV2
 	O2IMSMonitoringBaseURL          = O2IMSMonitoringAPIPath + APIVersionV2
 	O2IMSArtifactsBaseURL           = O2IMSArtifactsAPIPath + APIVersionV1
 	O2IMSProvisioningBaseURL        = O2IMSProvisioningAPIPath + APIVersionV1
@@ -52,6 +54,11 @@ const (
 	ClusterResourcePath       = "/clusterResource"
 	NodeClusterTypesPath      = "/nodeClusterTypes"
 	NodeClustersPath          = "/nodeClusters"
+
+	// Performance API paths
+	MeasurementJobsPath                 = "/measurementJobs"
+	PerformanceSubscriptionsPath        = "/performanceSubscriptions"
+	PerformanceServiceConfigurationPath = "/performanceServiceConfiguration"
 
 	// Monitoring/Alarms API paths
 	AlarmsPath = "/alarms"
@@ -82,6 +89,7 @@ const (
 
 // Server command names
 const (
+	PerformanceServerCmd  = "performance-server"
 	AlarmsServerCmd       = "alarms-server"
 	ArtifactsServerCmd    = "artifacts-server"
 	ClusterServerCmd      = "cluster-server"

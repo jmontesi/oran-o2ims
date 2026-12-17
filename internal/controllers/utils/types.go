@@ -21,6 +21,7 @@ var InventoryConditionTypes = struct {
 	SmoRegistrationCompleted InventoryConditionType
 
 	AlarmServerError           InventoryConditionType
+	PerformanceServerError     InventoryConditionType
 	ArtifactsServerError       InventoryConditionType
 	ClusterServerError         InventoryConditionType
 	DatabaseServerError        InventoryConditionType
@@ -29,6 +30,7 @@ var InventoryConditionTypes = struct {
 	HardwareManagerServerError InventoryConditionType
 
 	AlarmServerAvailable           InventoryConditionType
+	PerformanceServerAvailable     InventoryConditionType
 	ArtifactsServerAvailable       InventoryConditionType
 	ClusterServerAvailable         InventoryConditionType
 	DatabaseServerAvailable        InventoryConditionType
@@ -43,6 +45,7 @@ var InventoryConditionTypes = struct {
 	SmoRegistrationCompleted: "SmoRegistrationCompleted",
 
 	AlarmServerError:           "AlarmServerError",
+	PerformanceServerError:     "PerformanceServerError",
 	ArtifactsServerError:       "ArtifactsServerError",
 	ClusterServerError:         "ClusterServerError",
 	DatabaseServerError:        "DatabaseServerError",
@@ -51,6 +54,7 @@ var InventoryConditionTypes = struct {
 	HardwareManagerServerError: "HardwareManagerServerError",
 
 	AlarmServerAvailable:           "AlarmServerAvailable",
+	PerformanceServerAvailable:     "PerformanceServerAvailable",
 	ArtifactsServerAvailable:       "ArtifactsServerAvailable",
 	ClusterServerAvailable:         "ClusterServerAvailable",
 	DatabaseServerAvailable:        "DatabaseServerAvailable",
@@ -87,6 +91,7 @@ var InventoryConditionReasons = struct {
 
 var MapAvailableDeploymentNameConditionType = map[string]InventoryConditionType{
 	InventoryAlarmServerName:        InventoryConditionTypes.AlarmServerAvailable,
+	InventoryPerformanceServerName:  InventoryConditionTypes.PerformanceServerAvailable,
 	InventoryArtifactsServerName:    InventoryConditionTypes.ArtifactsServerAvailable,
 	InventoryClusterServerName:      InventoryConditionTypes.ClusterServerAvailable,
 	InventoryDatabaseServerName:     InventoryConditionTypes.DatabaseServerAvailable,
@@ -97,6 +102,7 @@ var MapAvailableDeploymentNameConditionType = map[string]InventoryConditionType{
 
 var MapErrorDeploymentNameConditionType = map[string]InventoryConditionType{
 	InventoryAlarmServerName:        InventoryConditionTypes.AlarmServerError,
+	InventoryPerformanceServerName:  InventoryConditionTypes.PerformanceServerError,
 	InventoryArtifactsServerName:    InventoryConditionTypes.ArtifactsServerError,
 	InventoryClusterServerName:      InventoryConditionTypes.ClusterServerError,
 	InventoryDatabaseServerName:     InventoryConditionTypes.DatabaseServerError,

@@ -18,6 +18,7 @@ import (
 	alarmscmd "github.com/openshift-kni/oran-o2ims/internal/service/alarms/cmd"
 	artifactscmd "github.com/openshift-kni/oran-o2ims/internal/service/artifacts/cmd"
 	clustercmd "github.com/openshift-kni/oran-o2ims/internal/service/cluster/cmd"
+	performancecmd "github.com/openshift-kni/oran-o2ims/internal/service/performance/cmd"
 	provisioningcmd "github.com/openshift-kni/oran-o2ims/internal/service/provisioning/cmd"
 	inventorycmd "github.com/openshift-kni/oran-o2ims/internal/service/resources/cmd"
 
@@ -38,6 +39,7 @@ func main() {
 		SetErr(os.Stderr).
 		AddCommand(cmd.Start).
 		AddCommand(cmd.Version).
+		AddCommand(performancecmd.GetPerformanceRootCmd).
 		AddCommand(hwmgrcmd.Start).
 		AddCommand(alarmscmd.GetAlarmRootCmd).             // TODO: all server should have same root to share init info
 		AddCommand(clustercmd.GetClusterRootCmd).          // TODO: all server should have same root to share init info

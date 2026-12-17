@@ -23,6 +23,7 @@ const (
 	InventoryDatabase     = "postgres"
 	InventoryResource     = "resource"
 	InventoryAlarms       = "alarms"
+	InventoryPerformance  = "performance"
 	InventoryCluster      = "cluster"
 	InventoryArtifacts    = "artifacts"
 	InventoryProvisioning = "provisioning"
@@ -36,6 +37,7 @@ const (
 	InventoryDatabaseServerName     = InventoryDatabase + serverSuffix
 	InventoryResourceServerName     = InventoryResource + serverSuffix
 	InventoryAlarmServerName        = InventoryAlarms + serverSuffix
+	InventoryPerformanceServerName  = InventoryPerformance + serverSuffix
 	InventoryClusterServerName      = InventoryCluster + serverSuffix
 	InventoryArtifactsServerName    = InventoryArtifacts + serverSuffix
 	InventoryProvisioningServerName = InventoryProvisioning + serverSuffix
@@ -84,6 +86,15 @@ var (
 		fmt.Sprintf("--tls-server-cert=%s/%s", constants.TLSServerMountPath, constants.TLSCertField),
 		fmt.Sprintf("--tls-server-key=%s/%s", constants.TLSServerMountPath, constants.TLSKeyField),
 		fmt.Sprintf("--audience=%s", InventoryAlarmServerName),
+	}
+
+	PerformanceServerArgs = []string{
+		constants.PerformanceServerCmd,
+		constants.ServeSubcommand,
+		fmt.Sprintf("--api-listener-address=0.0.0.0:%d", constants.DefaultContainerPort),
+		fmt.Sprintf("--tls-server-cert=%s/%s", constants.TLSServerMountPath, constants.TLSCertField),
+		fmt.Sprintf("--tls-server-key=%s/%s", constants.TLSServerMountPath, constants.TLSKeyField),
+		fmt.Sprintf("--audience=%s", InventoryPerformanceServerName),
 	}
 
 	ArtifactsServerArgs = []string{
@@ -255,10 +266,11 @@ var (
 
 // Postgres values
 const (
-	AdminPasswordEnvName     = "POSTGRESQL_ADMIN_PASSWORD"     // nolint: gosec
-	AlarmsPasswordEnvName    = "ORAN_O2IMS_ALARMS_PASSWORD"    // nolint: gosec
-	ResourcesPasswordEnvName = "ORAN_O2IMS_RESOURCES_PASSWORD" // nolint: gosec
-	ClustersPasswordEnvName  = "ORAN_O2IMS_CLUSTERS_PASSWORD"  // nolint: gosec
+	AdminPasswordEnvName       = "POSTGRESQL_ADMIN_PASSWORD"       // nolint: gosec
+	AlarmsPasswordEnvName      = "ORAN_O2IMS_ALARMS_PASSWORD"      // nolint: gosec
+	PerformancePasswordEnvName = "ORAN_O2IMS_PERFORMANCE_PASSWORD" // nolint: gosec
+	ResourcesPasswordEnvName   = "ORAN_O2IMS_RESOURCES_PASSWORD"   // nolint: gosec
+	ClustersPasswordEnvName    = "ORAN_O2IMS_CLUSTERS_PASSWORD"    // nolint: gosec
 
 	DatabaseHostnameEnvVar = "POSTGRES_HOSTNAME"
 )

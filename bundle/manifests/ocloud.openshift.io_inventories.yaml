@@ -278,6 +278,10 @@ spec:
                     items:
                       type: string
                     type: array
+                  performanceServerUsedConfig:
+                    items:
+                      type: string
+                    type: array
                   provisioningServerUsedConfig:
                     items:
                       type: string

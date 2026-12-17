@@ -14,6 +14,7 @@ rules:
   - /O2ims_infrastructureInventory/v2/resourceTypes/*
   - /O2ims_infrastructureInventory/v2/resourcePools
   - /O2ims_infrastructureInventory/v2/resourcePools/*
+  - /O2ims_infrastructureInventory/v2/performanceDictionaries/*
   - /O2ims_infrastructureInventory/v2/alarmDictionaries
   - /O2ims_infrastructureInventory/v2/alarmDictionaries/*
   - /O2ims_infrastructureInventory/v2/locations
@@ -48,5 +49,15 @@ rules:
   - get
 - nonResourceURLs:
   - /O2ims_infrastructureMonitoring/v2/alarmServiceConfiguration
+  verbs:
+  - get
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/api_versions
+  - /O2ims_infrastructurePerformance/v2/api_versions
+  - /O2ims_infrastructurePerformance/v2/measurementJobs
+  - /O2ims_infrastructurePerformance/v2/measurementJobs/*
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions/*
+  - /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration
   verbs:
   - get

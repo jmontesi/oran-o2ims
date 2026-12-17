@@ -24,3 +24,14 @@ rules:
   - /O2ims_infrastructureMonitoring/v2/alarmSubscriptions/*
   verbs:
   - patch
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions
+  verbs:
+  - get
+  - create
+- nonResourceURLs:
+  - /O2ims_infrastructurePerformance/v2/performanceSubscriptions/*
+  verbs:
+  - get
+  - patch
+  - delete

@@ -188,6 +188,14 @@ func (t *reconcilerTask) deployPostgresServer(ctx context.Context, serverName st
 				Containers: []corev1.Container{
 					{
 						Name: constants.ServerContainerName,
+						// The explicit key also rolls existing pods so the startup script provisions the new database.
+						Env: []corev1.EnvVar{{
+							Name: ctlrutils.PerformancePasswordEnvName,
+							ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+								LocalObjectReference: corev1.LocalObjectReference{Name: serverName + "-passwords"},
+								Key:                  ctlrutils.PerformancePasswordEnvName,
+							}},
+						}},
 						EnvFrom: []corev1.EnvFromSource{
 							{
 								SecretRef: &corev1.SecretEnvSource{
@@ -255,10 +263,11 @@ func (t *reconcilerTask) createPasswords(ctx context.Context, serverName string)
 	if errors.IsNotFound(err) {
 		// Does not already exist; create it.
 		err = ctlrutils.CreateSecretFromLiterals(ctx, t.logger, t.client, t.object, t.object.Namespace, passwordSecretName, map[string][]byte{
-			ctlrutils.AdminPasswordEnvName:     []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AdminPasswordEnvName)),
-			ctlrutils.AlarmsPasswordEnvName:    []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AlarmsPasswordEnvName)),
-			ctlrutils.ResourcesPasswordEnvName: []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.ResourcesPasswordEnvName)),
-			ctlrutils.ClustersPasswordEnvName:  []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.ClustersPasswordEnvName)),
+			ctlrutils.AdminPasswordEnvName:       []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AdminPasswordEnvName)),
+			ctlrutils.AlarmsPasswordEnvName:      []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AlarmsPasswordEnvName)),
+			ctlrutils.PerformancePasswordEnvName: []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.PerformancePasswordEnvName)),
+			ctlrutils.ResourcesPasswordEnvName:   []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.ResourcesPasswordEnvName)),
+			ctlrutils.ClustersPasswordEnvName:    []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.ClustersPasswordEnvName)),
 		})
 		if err != nil {
 			return fmt.Errorf("failed to create passwords: %w", err)
@@ -269,8 +278,14 @@ func (t *reconcilerTask) createPasswords(ctx context.Context, serverName string)
 		// to force a restart of the postgres service so that its init scripts run again.  Updating the secret without
 		// restarting the postgres service will cause password authentication to fail for all the servers using the new
 		// set of passwords.
+		if existing.Data == nil {
+			existing.Data = make(map[string][]byte)
+		}
 		if _, ok := existing.Data[ctlrutils.AdminPasswordEnvName]; !ok {
 			existing.Data[ctlrutils.AdminPasswordEnvName] = []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AdminPasswordEnvName))
+		}
+		if _, ok := existing.Data[ctlrutils.PerformancePasswordEnvName]; !ok {
+			existing.Data[ctlrutils.PerformancePasswordEnvName] = []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.PerformancePasswordEnvName))
 		}
 		if _, ok := existing.Data[ctlrutils.AlarmsPasswordEnvName]; !ok {
 			existing.Data[ctlrutils.AlarmsPasswordEnvName] = []byte(ctlrutils.GetPasswordOrRandom(ctlrutils.AlarmsPasswordEnvName))

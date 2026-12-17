@@ -700,6 +700,11 @@ func (in *UsedServerConfig) DeepCopyInto(out *UsedServerConfig) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.PerformanceServerUsedConfig != nil {
+		in, out := &in.PerformanceServerUsedConfig, &out.PerformanceServerUsedConfig
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.ClusterServerUsedConfig != nil {
 		in, out := &in.ClusterServerUsedConfig, &out.ClusterServerUsedConfig
 		*out = make([]string, len(*in))

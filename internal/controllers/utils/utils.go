@@ -209,6 +209,7 @@ func DoesK8SResourceExist(ctx context.Context, c client.Client, name, namespace 
 func HasApiEndpoints(serverName string) bool {
 	return serverName == InventoryDatabaseServerName ||
 		serverName == InventoryClusterServerName ||
+		serverName == InventoryPerformanceServerName ||
 		serverName == InventoryAlarmServerName ||
 		serverName == InventoryResourceServerName ||
 		serverName == InventoryArtifactsServerName ||
@@ -235,6 +236,7 @@ func NeedsServingCert(serverName string) bool {
 func HasDatabase(serverName string) bool {
 	return serverName == InventoryResourceServerName ||
 		serverName == InventoryClusterServerName ||
+		serverName == InventoryPerformanceServerName ||
 		serverName == InventoryAlarmServerName
 }
 
@@ -249,6 +251,7 @@ func IsOAuthEnabled(inventory *inventoryv1alpha1.Inventory) bool {
 func NeedsOAuthAccess(serverName string) bool {
 	return serverName == InventoryResourceServerName ||
 		serverName == InventoryClusterServerName ||
+		serverName == InventoryPerformanceServerName ||
 		serverName == InventoryAlarmServerName ||
 		serverName == InventoryArtifactsServerName ||
 		serverName == InventoryProvisioningServerName
@@ -378,6 +381,8 @@ func GetIngressDomain(ctx context.Context, c client.Client) (string, error) {
 // GetServerDatabasePasswordName retrieves name of the environment variable used to store the server's database password
 func GetServerDatabasePasswordName(serverName string) (string, error) {
 	switch serverName {
+	case InventoryPerformanceServerName:
+		return PerformancePasswordEnvName, nil
 	case InventoryAlarmServerName:
 		return AlarmsPasswordEnvName, nil
 	case InventoryResourceServerName:
@@ -435,9 +440,11 @@ func GetServerArgs(inventory *inventoryv1alpha1.Inventory, serverName string) (r
 		cloudId = *inventory.Spec.CloudID
 	}
 
-	// AlarmServer
-	if serverName == InventoryAlarmServerName {
+	if serverName == InventoryAlarmServerName || serverName == InventoryPerformanceServerName {
 		result = slices.Clone(AlarmServerArgs)
+		if serverName == InventoryPerformanceServerName {
+			result = slices.Clone(PerformanceServerArgs)
+		}
 		result = append(
 			result,
 			fmt.Sprintf("--global-cloud-id=%s", cloudId))

@@ -16,20 +16,21 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	externalRef0 "github.com/openshift-kni/oran-o2ims/internal/service/common/api/generated"
 )
 
-// Defines values for ClusterChangeNotificationNotificationEventType.
+// Defines values for InventoryChangeNotificationNotificationEventType.
 const (
-	N0 ClusterChangeNotificationNotificationEventType = 0
-	N1 ClusterChangeNotificationNotificationEventType = 1
-	N2 ClusterChangeNotificationNotificationEventType = 2
+	N0 InventoryChangeNotificationNotificationEventType = 0
+	N1 InventoryChangeNotificationNotificationEventType = 1
+	N2 InventoryChangeNotificationNotificationEventType = 2
 )
 
-// Valid indicates whether the value is a known member of the ClusterChangeNotificationNotificationEventType enum.
-func (e ClusterChangeNotificationNotificationEventType) Valid() bool {
+// Valid indicates whether the value is a known member of the InventoryChangeNotificationNotificationEventType enum.
+func (e InventoryChangeNotificationNotificationEventType) Valid() bool {
 	switch e {
 	case N0:
 		return true
@@ -42,13 +43,115 @@ func (e ClusterChangeNotificationNotificationEventType) Valid() bool {
 	}
 }
 
-// ClusterChangeNotification Information about an inventory change notification
-type ClusterChangeNotification struct {
+// Defines values for LocationInfoCoordinateType.
+const (
+	Point LocationInfoCoordinateType = "Point"
+)
+
+// Valid indicates whether the value is a known member of the LocationInfoCoordinateType enum.
+func (e LocationInfoCoordinateType) Valid() bool {
+	switch e {
+	case Point:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceTypeResourceClass.
+const (
+	ResourceTypeResourceClassCOMPUTE    ResourceTypeResourceClass = "COMPUTE"
+	ResourceTypeResourceClassNETWORKING ResourceTypeResourceClass = "NETWORKING"
+	ResourceTypeResourceClassSTORAGE    ResourceTypeResourceClass = "STORAGE"
+	ResourceTypeResourceClassUNDEFINED  ResourceTypeResourceClass = "UNDEFINED"
+)
+
+// Valid indicates whether the value is a known member of the ResourceTypeResourceClass enum.
+func (e ResourceTypeResourceClass) Valid() bool {
+	switch e {
+	case ResourceTypeResourceClassCOMPUTE:
+		return true
+	case ResourceTypeResourceClassNETWORKING:
+		return true
+	case ResourceTypeResourceClassSTORAGE:
+		return true
+	case ResourceTypeResourceClassUNDEFINED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceTypeResourceKind.
+const (
+	ResourceTypeResourceKindLOGICAL   ResourceTypeResourceKind = "LOGICAL"
+	ResourceTypeResourceKindPHYSICAL  ResourceTypeResourceKind = "PHYSICAL"
+	ResourceTypeResourceKindUNDEFINED ResourceTypeResourceKind = "UNDEFINED"
+)
+
+// Valid indicates whether the value is a known member of the ResourceTypeResourceKind enum.
+func (e ResourceTypeResourceKind) Valid() bool {
+	switch e {
+	case ResourceTypeResourceKindLOGICAL:
+		return true
+	case ResourceTypeResourceKindPHYSICAL:
+		return true
+	case ResourceTypeResourceKindUNDEFINED:
+		return true
+	default:
+		return false
+	}
+}
+
+// DeploymentManager Information about a deployment manager.
+type DeploymentManager struct {
+	// Capabilities Information about the capabilities supported by the Deployment Manager and its set of deployment management
+	// services based on the resources allocated to the Deployment Manager.
+	Capabilities map[string]any `json:"capabilities"`
+
+	// Capacity Information about the available, allocated and reserved capacity of O-Cloud Resources allocated to the
+	// Deployment Manager.
+	Capacity map[string]any `json:"capacity"`
+
+	// DeploymentManagerId Identifier for the Deployment Manager. This identifier is allocated by the O-Cloud.
+	//
+	// Example: 65221564-8b05-416a-bfc3-c250bc64e1aa
+	DeploymentManagerId openapi_types.UUID `json:"deploymentManagerId"`
+
+	// Description Human readable description of the deployment manager
+	//
+	// Example: My cluster
+	Description string `json:"description"`
+
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related Deployment Manager.
+	Extensions *map[string]any `json:"extensions,omitempty"`
+
+	// Name Human readable description of the deployment manager
+	Name string `json:"name"`
+
+	// OCloudId Identifier for the containing O-Cloud.
+	//
+	// Example: 262c8f17-52b5-4614-9e56-812ae21fa8a7
+	OCloudId openapi_types.UUID `json:"oCloudId"`
+
+	// ServiceUri The fully qualified URI to a Deployment Management server for O2dms services. Since the O2dms provides
+	// multiple services, this entry is for the {apiRoot} only.
+	//
+	//
+	// Example: https://my.cluster:6443
+	ServiceUri string `json:"serviceUri"`
+
+	// SupportedLocations List of globalLocationIDs that were assigned to the OCloud Site(s) which this Deployment Manager supports.
+	SupportedLocations []string `json:"supportedLocations"`
+}
+
+// InventoryChangeNotification Information about an inventory change notification
+type InventoryChangeNotification struct {
 	// ConsumerSubscriptionId The value provided by the consumer in the subscription
 	ConsumerSubscriptionId *openapi_types.UUID `json:"consumerSubscriptionId,omitempty"`
 
 	// NotificationEventType One of the following values: 0 - create, 1 - modify, 2 - delete
-	NotificationEventType ClusterChangeNotificationNotificationEventType `json:"notificationEventType"`
+	NotificationEventType InventoryChangeNotificationNotificationEventType `json:"notificationEventType"`
 
 	// NotificationId A unique identifier to represent this notification event
 	NotificationId openapi_types.UUID `json:"notificationId"`
@@ -69,120 +172,273 @@ type ClusterChangeNotification struct {
 	PriorObjectState *map[string]any `json:"priorObjectState,omitempty"`
 }
 
-// ClusterChangeNotificationNotificationEventType One of the following values: 0 - create, 1 - modify, 2 - delete
-type ClusterChangeNotificationNotificationEventType int
+// InventoryChangeNotificationNotificationEventType One of the following values: 0 - create, 1 - modify, 2 - delete
+type InventoryChangeNotificationNotificationEventType int
 
-// ClusterResource Information about a Cluster Resource
-type ClusterResource struct {
-	// ArtifactResourceIds Identifiers for the artifact(s) which this resource is based on.
-	ArtifactResourceIds *[]openapi_types.UUID `json:"artifactResourceIds,omitempty"`
+// LocationInfo Information about a location where O-Cloud Sites can be available.
+//
+// NOTE: Per O-RAN.WG6.TS.O2IMS-INTERFACE-R005-v13.00 3.2.6.2.16, at least one of 'coordinate',
+// 'civicAddress', or 'address' shall be provided when creating location data.
+type LocationInfo struct {
+	// Address Human readable format of address of the location.
+	//
+	// Example: 1234 Technology Avenue
+	Address *string `json:"address,omitempty"`
 
-	// ClusterResourceId Unique identifier for the ClusterResource instance
-	ClusterResourceId openapi_types.UUID `json:"clusterResourceId"`
+	// CivicAddress Civic address of the location. Includes zero or more elements comprising the civic address.
+	// The caType values follow IETF RFC 4776 civic address format:
+	//   - caType 1: Country (ISO 3166-1 alpha-2 code)
+	//   - caType 3: State, province, or autonomous community
+	//   - caType 6: City or municipality
+	//   - caType 22: Street name
+	//   - caType 26: Street number or building number
+	//
+	//
+	// Example: [{"caType":1,"caValue":"CA"},{"caType":3,"caValue":"Ontario"},{"caType":6,"caValue":"Toronto"},{"caType":22,"caValue":"Bay Street"},{"caType":26,"caValue":"200"}]
+	CivicAddress *[]struct {
+		// CaType Describes the content type of caValue. The value of caType shall comply with IETF RFC 4776.
+		CaType int `json:"caType"`
 
-	// ClusterResourceTypeId Identifier for the ClusterResourceType for this resource.
-	ClusterResourceTypeId openapi_types.UUID `json:"clusterResourceTypeId"`
+		// CaValue Content of civic address element corresponding to the caType.
+		CaValue string `json:"caValue"`
+	} `json:"civicAddress,omitempty"`
 
-	// Description Human readable description of the cluster resource.
+	// Coordinate The coordinates (including latitude and longitude) of the location. The content of this attribute
+	// follows the provisions for the "Point" geometry object as defined in IETF RFC 7946.
+	//
+	//
+	// Example: {"coordinates":[-77.0364,38.8951,100.5],"type":"Point"}
+	Coordinate *struct {
+		// Coordinates Position coordinates [longitude, latitude] or [longitude, latitude, altitude] per RFC 7946
+		Coordinates []float64 `json:"coordinates"`
+
+		// Type GeoJSON geometry type
+		Type LocationInfoCoordinateType `json:"type"`
+	} `json:"coordinate,omitempty"`
+
+	// Description Human readable description of the location.
+	//
+	// Example: Red Hat LocationInfo description
 	Description string `json:"description"`
 
-	// Extensions These are unspecified (not standardized) properties (keys) which are tailored extend the information
-	// provided about the Cluster Resource.
-	Extensions *map[string]any `json:"extensions,omitempty"`
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related location.
+	Extensions map[string]any `json:"extensions"`
 
-	// MemberOf list of other ClusterResources which are linked together.
-	MemberOf *[]string `json:"memberOf,omitempty"`
+	// GlobalLocationId Identifier of the location as defined by the SMO.
+	//
+	// Example: location-1
+	GlobalLocationId string `json:"globalLocationId"`
 
-	// Name Name of the cluster resource
+	// Name Human readable name of the location as defined by the SMO.
+	//
+	// Example: Red Hat LocationInfo
 	Name string `json:"name"`
 
-	// ResourceId Identifier for the inventory resource which this resource is mapped to
+	// OCloudSiteIds List of O-Cloud Site identifiers referencing the O-Cloud Sites available at the location.
+	//
+	// Example: ["7fd364a0-6d82-4e0c-a418-5c1a2f8b9c3e","a1b2c3d4-e5f6-7890-abcd-ef1234567890"]
+	OCloudSiteIds []openapi_types.UUID `json:"oCloudSiteIds"`
+}
+
+// LocationInfoCoordinateType GeoJSON geometry type
+type LocationInfoCoordinateType string
+
+// OCloudInfo defines model for OCloudInfo.
+type OCloudInfo struct {
+	// Description Human readable description of the O-Cloud as provided by the SMO at cloud genesis.
+	//
+	// Example: My cloud
+	Description string `json:"description"`
+
+	// Extensions These are unspecified (not standardized) properties (keys) which are tailored by the vendor to extend the
+	// information provided about the O-Cloud.
+	//
+	//
+	// Example: {"country":"ES","hub":"hub0"}
+	Extensions map[string]any `json:"extensions"`
+
+	// GlobalCloudId Identifier of the O-Cloud instance assigned by the SMO. This identifier is globally unique across O-Cloud
+	// instances known to the SMO. This value was provided by the SMO with the callback URI at the beginning of
+	// O-Cloud genesis and used in registration at the end of genesis.
+	//
+	//
+	// Example: 8c1c151d-2899-4c96-b76f-4fe92064b57b
+	GlobalCloudId openapi_types.UUID `json:"globalCloudId"`
+
+	// Name Human readable name of the O-Cloud as identified by the SMO at cloud genesis.
+	//
+	// Example: my-cloud
+	Name string `json:"name"`
+
+	// OCloudId Identifier of the O-Cloud instance. Internally generated within an O-Cloud instance.
+	//
+	// Example: 262c8f17-52b5-4614-9e56-812ae21fa8a7
+	OCloudId openapi_types.UUID `json:"oCloudId"`
+
+	// ServiceUri The fully qualified URI root to all services provided by the O2ims interface, Inventory only being one of
+	// them. Since the O2ims provides multiple services this entry is for the {apiRoot} only.
+	//
+	//
+	// Example: http://localhost:8000
+	ServiceUri string `json:"serviceUri"`
+}
+
+// OCloudSiteInfo Information about an O-Cloud site instance.
+type OCloudSiteInfo struct {
+	// Description Human readable description of the O-Cloud site as provided by the cloud provider.
+	//
+	// Example: Red Hat OCloudSiteInfo description
+	Description string `json:"description"`
+
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related O-Cloud site.
+	Extensions map[string]any `json:"extensions"`
+
+	// GlobalLocationId Identifier of location where the O-Cloud site is deployed at.
+	//
+	// Example: location-1
+	GlobalLocationId string `json:"globalLocationId"`
+
+	// Name Human readable name of the O-Cloud site as identified by the cloud provider.
+	//
+	// Example: Red Hat OCloudSiteInfo
+	Name string `json:"name"`
+
+	// OCloudSiteId Identifier of the O-Cloud site. Locally unique within the scope of an O-Cloud instance.
+	//
+	// Example: 7fd364a0-6d82-4e0c-a418-5c1a2f8b9c3e
+	OCloudSiteId openapi_types.UUID `json:"oCloudSiteId"`
+
+	// ResourcePools List of resource pools that are part of the O-Cloud site.
+	//
+	// Example: ["d3b27e14-4589-4d93-ae76-ddca559193ea"]
+	ResourcePools []openapi_types.UUID `json:"resourcePools"`
+}
+
+// Resource Information about a resource.
+type Resource struct {
+	// Description Human readable description of the resource.
+	//
+	// Example: my-node
+	Description string `json:"description"`
+
+	// Elements The resource might be composed of smaller resources or other resource instances of a different type
+	Elements []Resource `json:"elements"`
+
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related resource.
+	Extensions map[string]any `json:"extensions"`
+
+	// GlobalAssetId Identifier or serial number of the resource, if available. It is required only if the resource has been
+	// identified during its addition to the cloud as a reportable asset in the SMO inventory.
+	//
+	//
+	// Example: b6f67c72-8915-474b-b369-6198ea1f7b6f
+	GlobalAssetId string `json:"globalAssetId"`
+
+	// Groups Keywords denoting groups a resource belongs to.
+	Groups []string `json:"groups"`
+
+	// ResourceId Identifier for the Resource. This identifier is allocated by the O-Cloud.
 	ResourceId openapi_types.UUID `json:"resourceId"`
+
+	// ResourcePoolId Example: 39c85e74-2e98-4e3d-8fec-e5a849d967c6
+	ResourcePoolId openapi_types.UUID `json:"resourcePoolId"`
+
+	// ResourceTypeId Identifier for the Resource Type of this resource.
+	//
+	// Example: 56337d0e-8bee-47d3-afcb-3c621cffa2b7
+	ResourceTypeId openapi_types.UUID `json:"resourceTypeId"`
+
+	// Tags Keywords describing or classifying the resource instance
+	Tags []string `json:"tags"`
 }
 
-// ClusterResourceGroup A named group of cluster resources belonging to a node cluster.
-type ClusterResourceGroup struct {
-	// ClusterResourceGroupId Unique identifier for the ClusterResourceGroup instance.
-	ClusterResourceGroupId openapi_types.UUID `json:"clusterResourceGroupId"`
-
-	// ClusterResources Identifiers of the ClusterResources belonging to this ClusterResourceGroup.
-	ClusterResources *[]openapi_types.UUID `json:"clusterResources,omitempty"`
-
-	// Description Human readable description of the ClusterResourceGroup.
+// ResourcePool Information about a resource pool.
+type ResourcePool struct {
+	// Description Human readable description of the resource pool.
 	Description string `json:"description"`
 
-	// Extensions Additional properties that extend the information provided about the ClusterResourceGroup.
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related resource pool.
 	Extensions *map[string]any `json:"extensions,omitempty"`
 
-	// Name Name of the ClusterResourceGroup.
+	// Name Human readable name of the resource pool.
+	//
+	// Example: my-cluster
 	Name string `json:"name"`
+
+	// OCloudSiteId Identifier of the O-Cloud site the resource pool is a part of.
+	//
+	// Example: 7fd364a0-6d82-4e0c-a418-5c1a2f8b9c3e
+	OCloudSiteId openapi_types.UUID `json:"oCloudSiteId"`
+
+	// ResourcePoolId Identifier for the Resource Pool in the O-Cloud instance. This identifier is allocated by the O-Cloud.
+	//
+	// Example: d3b27e14-4589-4d93-ae76-ddca559193ea
+	ResourcePoolId openapi_types.UUID `json:"resourcePoolId"`
 }
 
-// ClusterResourceType Information about a Cluster Resource Type
-type ClusterResourceType struct {
-	// ClusterResourceTypeId Unique identifier for the ClusterResourceType instance
-	ClusterResourceTypeId openapi_types.UUID `json:"clusterResourceTypeId"`
+// ResourceType Information about a resource type.
+type ResourceType struct {
+	// AlarmDictionaryId Identifier of the Alarm Dictionary for this resource type. The IMS shall ensure that the identifier points
+	// to the same dictionary available under the URI path of the resource type.
+	//
+	//
+	// Example: b2f8c7a1-3d4e-5f6a-7b8c-9d0e1f2a3b4c
+	AlarmDictionaryId *openapi_types.UUID `json:"alarmDictionaryId,omitempty"`
 
-	// Description Human readable description of the Cluster Resource Type.
+	// Description Human readable description of the resource type.
 	Description string `json:"description"`
 
-	// Extensions These are unspecified (not standardized) properties (keys) which are tailored extend the information
-	// provided about the Cluster Resource Type.
-	Extensions *map[string]any `json:"extensions,omitempty"`
+	// Extensions List of metadata key-value pairs used to associate meaningful metadata to the related resource type.
+	Extensions map[string]any `json:"extensions"`
 
-	// Name Name of the Cluster Resource Type
-	Name string `json:"name"`
-}
+	// Model Information about the model of the resource as defined by its provider.
+	//
+	// Example: X-1000
+	Model string `json:"model"`
 
-// NodeCluster Information about a Node Cluster
-type NodeCluster struct {
-	// ArtifactResourceId Identifier for the template artifact which this NodeCluster is based on.
-	ArtifactResourceId openapi_types.UUID `json:"artifactResourceId"`
-
-	// ClientNodeClusterId Unique identifier for the NodeCluster instance assigned by the consumer who requested its creation
-	ClientNodeClusterId openapi_types.UUID `json:"clientNodeClusterId"`
-
-	// ClusterDistributionDescription Human readable text identifying the method of distribution of ClusterResources over OCloud Sites.
-	ClusterDistributionDescription string `json:"clusterDistributionDescription"`
-
-	// ClusterResourceGroups Optional list node groups that comprise the cluster resources which compose the NodeCluster
-	ClusterResourceGroups *[]openapi_types.UUID `json:"clusterResourceGroups,omitempty"`
-
-	// ClusterResourceIds The list of cluster resource identifiers that are used to construct this NodeCluster.
-	ClusterResourceIds []openapi_types.UUID `json:"clusterResourceIds"`
-
-	// Description Human readable description of the NodeCluster.
-	Description string `json:"description"`
-
-	// Extensions These are unspecified (not standardized) properties (keys) which are tailored extend the information
-	// provided about the NodeCluster.
-	Extensions *map[string]any `json:"extensions,omitempty"`
-
-	// Name Name of the NodeCluster.
+	// Name Human readable name of the resource type.
+	//
+	// Example: medium
 	Name string `json:"name"`
 
-	// NodeClusterId Unique identifier for the NodeClusterType instance
-	NodeClusterId openapi_types.UUID `json:"nodeClusterId"`
+	// PerformanceDictionaryId Stable identifier of the associated performance dictionary when available.
+	PerformanceDictionaryId nullable.Nullable[openapi_types.UUID] `json:"performanceDictionaryId,omitempty"`
 
-	// NodeClusterTypeId Identifier for the NodeClusterType that this NodeCluster is.
-	NodeClusterTypeId openapi_types.UUID `json:"nodeClusterTypeId"`
+	// ResourceClass Functional role of the resource type within the cloud.
+	//
+	// Example: COMPUTE
+	ResourceClass ResourceTypeResourceClass `json:"resourceClass"`
+
+	// ResourceKind Value describing "physicality" of the resource type.
+	//
+	// Example: PHYSICAL
+	ResourceKind ResourceTypeResourceKind `json:"resourceKind"`
+
+	// ResourceTypeId Identifier for the Resource Type. This identifier is allocated by the O-Cloud.
+	//
+	// Example: dac5c740-3470-4a6f-ac89-a2770199f682
+	ResourceTypeId openapi_types.UUID `json:"resourceTypeId"`
+
+	// Vendor Provider of the Resource.
+	//
+	// Example: Some Corporation, Inc.
+	Vendor string `json:"vendor"`
+
+	// Version Version or generation of the resource as defined by its provider.
+	//
+	// Example: v2024.11
+	Version string `json:"version"`
 }
 
-// NodeClusterType Information about a Node Cluster Type
-type NodeClusterType struct {
-	// Description Human readable description of the Node Cluster Type.
-	Description string `json:"description"`
+// ResourceTypeResourceClass Functional role of the resource type within the cloud.
+//
+// Example: COMPUTE
+type ResourceTypeResourceClass string
 
-	// Extensions These are unspecified (not standardized) properties (keys) which are tailored extend the information
-	// provided about the Node Cluster Type.
-	Extensions *map[string]any `json:"extensions,omitempty"`
-
-	// Name Name of the Node Cluster Type
-	Name string `json:"name"`
-
-	// NodeClusterTypeId Unique identifier for the NodeClusterType instance
-	NodeClusterTypeId openapi_types.UUID `json:"nodeClusterTypeId"`
-}
+// ResourceTypeResourceKind Value describing "physicality" of the resource type.
+//
+// Example: PHYSICAL
+type ResourceTypeResourceKind string
 
 // Subscription Information about an inventory subscription.
 type Subscription struct {
@@ -206,23 +462,63 @@ type Subscription struct {
 	SubscriptionId *openapi_types.UUID `json:"subscriptionId,omitempty"`
 }
 
-// ClusterResourceGroupId defines model for clusterResourceGroupId.
-type ClusterResourceGroupId = openapi_types.UUID
+// DeploymentManagerId defines model for deploymentManagerId.
+type DeploymentManagerId = openapi_types.UUID
 
-// ClusterResourceId defines model for clusterResourceId.
-type ClusterResourceId = openapi_types.UUID
+// GlobalLocationId defines model for globalLocationId.
+type GlobalLocationId = string
 
-// ClusterResourceTypeId defines model for clusterResourceTypeId.
-type ClusterResourceTypeId = openapi_types.UUID
+// OCloudSiteId defines model for oCloudSiteId.
+type OCloudSiteId = openapi_types.UUID
 
-// NodeClusterId defines model for nodeClusterId.
-type NodeClusterId = openapi_types.UUID
+// ResourceId defines model for resourceId.
+type ResourceId = openapi_types.UUID
 
-// NodeClusterTypeId defines model for nodeClusterTypeId.
-type NodeClusterTypeId = openapi_types.UUID
+// ResourcePoolId defines model for resourcePoolId.
+type ResourcePoolId = openapi_types.UUID
+
+// ResourceTypeId defines model for resourceTypeId.
+type ResourceTypeId = openapi_types.UUID
 
 // SubscriptionId defines model for subscriptionId.
 type SubscriptionId = openapi_types.UUID
+
+// GetCloudInfoParams defines parameters for GetCloudInfo.
+type GetCloudInfoParams struct {
+	// AllFields This URI query parameter requests that all complex attributes are included in the response.
+	//
+	// ```
+	// all_fields
+	// ```
+	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
+
+	// ExcludeFields Comma separated list of field references to exclude from the result.
+	//
+	// Each field reference is a field name, or a sequence of field names separated by slashes. For
+	// example, to exclude the `country` subfield of the `extensions` field:
+	//
+	// ```
+	// exclude_fields=extensions/country
+	// ```
+	//
+	// When this parameter isn't used no field will be excluded.
+	//
+	// Fields in this list will be excluded even if they are explicitly included using the
+	// `fields` parameter.
+	ExcludeFields *externalRef0.ExcludeFields `form:"exclude_fields,omitempty" json:"exclude_fields,omitempty"`
+
+	// Fields Comma separated list of field references to include in the result.
+	//
+	// Each field reference is a field name, or a sequence of field names separated by slashes. For
+	// example, to get the `name` field and the `country` subfield of the `extensions` field:
+	//
+	// ```
+	// fields=name,extensions/country
+	// ```
+	//
+	// When this parameter isn't used all the fields will be returned.
+	Fields *externalRef0.Fields `form:"fields,omitempty" json:"fields,omitempty"`
+}
 
 // GetAlarmDictionariesParams defines parameters for GetAlarmDictionaries.
 type GetAlarmDictionariesParams struct {
@@ -316,8 +612,8 @@ type GetAlarmDictionariesParams struct {
 	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
-// GetClusterResourceGroupsParams defines parameters for GetClusterResourceGroups.
-type GetClusterResourceGroupsParams struct {
+// GetDeploymentManagersParams defines parameters for GetDeploymentManagers.
+type GetDeploymentManagersParams struct {
 	// AllFields This URI query parameter requests that all complex attributes are included in the response.
 	//
 	// ```
@@ -408,8 +704,8 @@ type GetClusterResourceGroupsParams struct {
 	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
-// GetClusterResourceTypesParams defines parameters for GetClusterResourceTypes.
-type GetClusterResourceTypesParams struct {
+// GetLocationsParams defines parameters for GetLocations.
+type GetLocationsParams struct {
 	// AllFields This URI query parameter requests that all complex attributes are included in the response.
 	//
 	// ```
@@ -500,8 +796,8 @@ type GetClusterResourceTypesParams struct {
 	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
-// GetClusterResourcesParams defines parameters for GetClusterResources.
-type GetClusterResourcesParams struct {
+// GetOCloudSitesParams defines parameters for GetOCloudSites.
+type GetOCloudSitesParams struct {
 	// AllFields This URI query parameter requests that all complex attributes are included in the response.
 	//
 	// ```
@@ -592,8 +888,8 @@ type GetClusterResourcesParams struct {
 	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
-// GetNodeClusterTypesParams defines parameters for GetNodeClusterTypes.
-type GetNodeClusterTypesParams struct {
+// GetResourcePoolsParams defines parameters for GetResourcePools.
+type GetResourcePoolsParams struct {
 	// AllFields This URI query parameter requests that all complex attributes are included in the response.
 	//
 	// ```
@@ -684,8 +980,100 @@ type GetNodeClusterTypesParams struct {
 	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
-// GetNodeClustersParams defines parameters for GetNodeClusters.
-type GetNodeClustersParams struct {
+// GetResourcesParams defines parameters for GetResources.
+type GetResourcesParams struct {
+	// AllFields This URI query parameter requests that all complex attributes are included in the response.
+	//
+	// ```
+	// all_fields
+	// ```
+	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
+
+	// ExcludeFields Comma separated list of field references to exclude from the result.
+	//
+	// Each field reference is a field name, or a sequence of field names separated by slashes. For
+	// example, to exclude the `country` subfield of the `extensions` field:
+	//
+	// ```
+	// exclude_fields=extensions/country
+	// ```
+	//
+	// When this parameter isn't used no field will be excluded.
+	//
+	// Fields in this list will be excluded even if they are explicitly included using the
+	// `fields` parameter.
+	ExcludeFields *externalRef0.ExcludeFields `form:"exclude_fields,omitempty" json:"exclude_fields,omitempty"`
+
+	// Fields Comma separated list of field references to include in the result.
+	//
+	// Each field reference is a field name, or a sequence of field names separated by slashes. For
+	// example, to get the `name` field and the `country` subfield of the `extensions` field:
+	//
+	// ```
+	// fields=name,extensions/country
+	// ```
+	//
+	// When this parameter isn't used all the fields will be returned.
+	Fields *externalRef0.Fields `form:"fields,omitempty" json:"fields,omitempty"`
+
+	// Filter Search criteria.
+	//
+	// Contains one or more search criteria, separated by semicolons. Each search criteria is a
+	// tuple containing an operator, a field reference and one or more values. The operator can
+	// be any of the following strings:
+	//
+	// | Operator | Meaning                                                     |
+	// |----------|-------------------------------------------------------------|
+	// | `cont`   | Matches if the field contains the value                     |
+	// | `eq`     | Matches if the field is equal to the value                  |
+	// | `gt`     | Matches if the field is greater than the value              |
+	// | `gte`    | Matches if the field is greater than or equal to the value  |
+	// | `in`     | Matches if the field is one of the values                   |
+	// | `lt`     | Matches if the field is less than the value                 |
+	// | `lte`    | Matches if the field is less than or equal to the the value |
+	// | `ncont`  | Matches if the field does not contain the value             |
+	// | `neq`    | Matches if the field is not equal to the value              |
+	// | `nin`    | Matches if the field is not one of the values               |
+	//
+	// The field reference is the name of one of the fields of the object, or a sequence of
+	// name of fields separated by slashes. For example, to use the `country` sub-field inside
+	// the `extensions` field:
+	//
+	// ```
+	// filter=(eq,extensions/country,EQ)
+	// ```
+	//
+	// The values are the arguments of the operator. For example, the `eq` operator compares
+	// checks if the value of the field is equal to the value.
+	//
+	// The `in` and `nin` operators support multiple values. For example, to check if the `country`
+	// sub-field inside the `extensions` field is either `ES` or `US:
+	//
+	// ```
+	// filter=(in,extensions/country,ES,US)
+	// ```
+	//
+	// When values contain commas, slashes or spaces they need to be surrounded by single quotes.
+	// For example, to check if the `name` field is the string `my cluster`:
+	//
+	// ```
+	// filter=(eq,name,'my cluster')
+	// ```
+	//
+	// When multiple criteria separated by semicolons are used, all of them must match for the
+	// complete condition to match. For example, the following will check if the `name` is
+	// `my cluster` *and* the `country` extension is `ES`:
+	//
+	// ```
+	// filter=(eq,name,'my cluster');(eq,extensions/country,ES)
+	// ```
+	//
+	// When this parameter isn't used all the results will be returned.
+	Filter *externalRef0.Filter `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
+// GetResourceTypesParams defines parameters for GetResourceTypes.
+type GetResourceTypesParams struct {
 	// AllFields This URI query parameter requests that all complex attributes are included in the response.
 	//
 	// ```
@@ -778,13 +1166,6 @@ type GetNodeClustersParams struct {
 
 // GetSubscriptionsParams defines parameters for GetSubscriptions.
 type GetSubscriptionsParams struct {
-	// AllFields This URI query parameter requests that all complex attributes are included in the response.
-	//
-	// ```
-	// all_fields
-	// ```
-	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
-
 	// ExcludeFields Comma separated list of field references to exclude from the result.
 	//
 	// Each field reference is a field name, or a sequence of field names separated by slashes. For
@@ -799,6 +1180,13 @@ type GetSubscriptionsParams struct {
 	// Fields in this list will be excluded even if they are explicitly included using the
 	// `fields` parameter.
 	ExcludeFields *externalRef0.ExcludeFields `form:"exclude_fields,omitempty" json:"exclude_fields,omitempty"`
+
+	// AllFields This URI query parameter requests that all complex attributes are included in the response.
+	//
+	// ```
+	// all_fields
+	// ```
+	AllFields *externalRef0.AllFields `form:"all_fields,omitempty" json:"all_fields,omitempty"`
 
 	// Fields Comma separated list of field references to include in the result.
 	//
@@ -949,144 +1337,182 @@ type ClientInterface interface {
 	//
 	// Returns the complete list of API versions implemented by the service.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/api_versions (the `GetAllVersions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/api_versions (the `GetAllVersions` operationId).
 	GetAllVersions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCloudInfo Get O-Cloud info
+	//
+	// Returns the details of the O-Cloud instance.
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2 (the `GetCloudInfo` operationId).
+	GetCloudInfo(ctx context.Context, params *GetCloudInfoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAlarmDictionaries Get alarm dictionaries
 	//
 	// Returns the list of alarm dictionaries.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries (the `GetAlarmDictionaries` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries (the `GetAlarmDictionaries` operationId).
 	GetAlarmDictionaries(ctx context.Context, params *GetAlarmDictionariesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAlarmDictionary Get an alarm dictionary
 	//
 	// Returns the details of an alarm dictionary.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
 	GetAlarmDictionary(ctx context.Context, alarmDictionaryId externalRef0.AlarmDictionaryId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMinorVersions Get minor API versions
 	//
 	// Returns the list of minor API versions implemented for this major version of the API.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/api_versions (the `GetMinorVersions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/api_versions (the `GetMinorVersions` operationId).
 	GetMinorVersions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResourceGroups Get cluster resource groups
+	// GetDeploymentManagers Get deployment managers
 	//
-	// Returns the list of cluster resource groups.
+	// Returns the list of deployment managers.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups (the `GetClusterResourceGroups` operationId).
-	GetClusterResourceGroups(ctx context.Context, params *GetClusterResourceGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers (the `GetDeploymentManagers` operationId).
+	GetDeploymentManagers(ctx context.Context, params *GetDeploymentManagersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResourceGroup Get a cluster resource group
+	// GetDeploymentManager Get deployment manager
 	//
-	// Returns the details of a cluster resource group.
+	// Returns the details of a deployment manager.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups/{clusterResourceGroupId} (the `GetClusterResourceGroup` operationId).
-	GetClusterResourceGroup(ctx context.Context, clusterResourceGroupId ClusterResourceGroupId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers/{deploymentManagerId} (the `GetDeploymentManager` operationId).
+	GetDeploymentManager(ctx context.Context, deploymentManagerId DeploymentManagerId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResourceTypes Get cluster resource types
+	// GetInternalResourceById Get a resource by ID
 	//
-	// Returns the list of cluster resource types.
+	// Internal endpoint to get a resource directly by ID without needing to know the resource pool.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes (the `GetClusterResourceTypes` operationId).
-	GetClusterResourceTypes(ctx context.Context, params *GetClusterResourceTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/internal/resources/{resourceId} (the `GetInternalResourceById` operationId).
+	GetInternalResourceById(ctx context.Context, resourceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResourceType Get a node cluster type
+	// GetLocations Get locations
 	//
-	// Returns the details of a node cluster type.
+	// Returns the list of locations where O-Cloud Sites can be available.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
-	GetClusterResourceType(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/locations (the `GetLocations` operationId).
+	GetLocations(ctx context.Context, params *GetLocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResources Get cluster resources
+	// GetLocation Get a location
 	//
-	// Returns the list of cluster resources.
+	// Returns the details of a location.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources (the `GetClusterResources` operationId).
-	GetClusterResources(ctx context.Context, params *GetClusterResourcesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/locations/{globalLocationId} (the `GetLocation` operationId).
+	GetLocation(ctx context.Context, globalLocationId GlobalLocationId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetClusterResource Get a cluster resource
+	// GetOCloudSites Get O-Cloud sites
 	//
-	// Returns the details of a cluster resource.
+	// Returns the list of O-Cloud sites.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources/{clusterResourceId} (the `GetClusterResource` operationId).
-	GetClusterResource(ctx context.Context, clusterResourceId ClusterResourceId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites (the `GetOCloudSites` operationId).
+	GetOCloudSites(ctx context.Context, params *GetOCloudSitesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetNodeClusterTypes Get node cluster types
+	// GetOCloudSite Get an O-Cloud site
 	//
-	// Returns the list of node cluster types.
+	// Returns the details of an O-Cloud site.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes (the `GetNodeClusterTypes` operationId).
-	GetNodeClusterTypes(ctx context.Context, params *GetNodeClusterTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites/{oCloudSiteId} (the `GetOCloudSite` operationId).
+	GetOCloudSite(ctx context.Context, oCloudSiteId OCloudSiteId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetNodeClusterType Get a node cluster type
+	// GetPerformanceDictionary Read the performance dictionary for this dictionary ID
 	//
-	// Returns the details of a node cluster type.
-	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId} (the `GetNodeClusterType` operationId).
-	GetNodeClusterType(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+	GetPerformanceDictionary(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetNodeClusterTypeAlarmDictionary Get an alarm dictionary for a node cluster type
+	// GetResourcePools Get resource pools
 	//
-	// Returns the alarm dictionary for a node cluster type.
+	// Returns the list of resource pools.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
-	GetNodeClusterTypeAlarmDictionary(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools (the `GetResourcePools` operationId).
+	GetResourcePools(ctx context.Context, params *GetResourcePoolsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetNodeClusters Get node clusters
+	// GetResourcePool Get a resource pool
 	//
-	// Returns the list of node clusters.
+	// Returns the details of a resource pool.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters (the `GetNodeClusters` operationId).
-	GetNodeClusters(ctx context.Context, params *GetNodeClustersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId} (the `GetResourcePool` operationId).
+	GetResourcePool(ctx context.Context, resourcePoolId ResourcePoolId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetNodeCluster Get a node cluster
+	// GetResources Get resources in a resource pool
 	//
-	// Returns the details of a node cluster.
+	// Returns the details of resources in a resource pool.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
-	GetNodeCluster(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources (the `GetResources` operationId).
+	GetResources(ctx context.Context, resourcePoolId ResourcePoolId, params *GetResourcesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetResource Get a resource in a resource pool
+	//
+	// Returns the details of a resource in a resource pool.
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources/{resourceId} (the `GetResource` operationId).
+	GetResource(ctx context.Context, resourcePoolId ResourcePoolId, resourceId ResourceId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetResourceTypes Get resource types
+	//
+	// Returns the list of resource types.
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes (the `GetResourceTypes` operationId).
+	GetResourceTypes(ctx context.Context, params *GetResourceTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetResourceType Get a resource type
+	//
+	// Returns the details of a resource type.
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId} (the `GetResourceType` operationId).
+	GetResourceType(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetResourceTypeAlarmDictionary Get an alarm dictionary for a resource type
+	//
+	// Returns the alarm dictionary for a resource type.
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/alarmDictionary (the `GetResourceTypeAlarmDictionary` operationId).
+	GetResourceTypeAlarmDictionary(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetResourceTypePerformanceDictionary Read the performance dictionary for this resourceType
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/performanceDictionary (the `GetResourceTypePerformanceDictionary` operationId).
+	GetResourceTypePerformanceDictionary(ctx context.Context, resourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSubscriptions Get subscriptions
 	//
-	// Returns the list of cluster subscriptions.
+	// Returns the list of inventory subscriptions.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions (the `GetSubscriptions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions (the `GetSubscriptions` operationId).
 	GetSubscriptions(ctx context.Context, params *GetSubscriptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSubscriptionWithBody Create subscriptions
 	//
-	// Creates an cluster subscription.
+	// Creates an inventory subscriptions.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+	// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 	CreateSubscriptionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSubscription Create subscriptions
 	//
-	// Creates an cluster subscription.
+	// Creates an inventory subscriptions.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+	// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 	CreateSubscription(ctx context.Context, body CreateSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSubscription Delete subscription
 	//
 	// Deletes a subscription.
 	//
-	// Corresponds with DELETE /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
+	// Corresponds with DELETE /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
 	DeleteSubscription(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSubscription Get subscription
 	//
 	// Returns the details of a subscription.
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
 	GetSubscription(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
@@ -1094,9 +1520,26 @@ type ClientInterface interface {
 //
 // Returns the complete list of API versions implemented by the service.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/api_versions (the `GetAllVersions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/api_versions (the `GetAllVersions` operationId).
 func (c *Client) GetAllVersions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAllVersionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCloudInfo Get O-Cloud info
+//
+// Returns the details of the O-Cloud instance.
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2 (the `GetCloudInfo` operationId).
+func (c *Client) GetCloudInfo(ctx context.Context, params *GetCloudInfoParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCloudInfoRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1111,7 +1554,7 @@ func (c *Client) GetAllVersions(ctx context.Context, reqEditors ...RequestEditor
 //
 // Returns the list of alarm dictionaries.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries (the `GetAlarmDictionaries` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries (the `GetAlarmDictionaries` operationId).
 func (c *Client) GetAlarmDictionaries(ctx context.Context, params *GetAlarmDictionariesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAlarmDictionariesRequest(c.Server, params)
 	if err != nil {
@@ -1128,7 +1571,7 @@ func (c *Client) GetAlarmDictionaries(ctx context.Context, params *GetAlarmDicti
 //
 // Returns the details of an alarm dictionary.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
 func (c *Client) GetAlarmDictionary(ctx context.Context, alarmDictionaryId externalRef0.AlarmDictionaryId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAlarmDictionaryRequest(c.Server, alarmDictionaryId)
 	if err != nil {
@@ -1145,7 +1588,7 @@ func (c *Client) GetAlarmDictionary(ctx context.Context, alarmDictionaryId exter
 //
 // Returns the list of minor API versions implemented for this major version of the API.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/api_versions (the `GetMinorVersions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/api_versions (the `GetMinorVersions` operationId).
 func (c *Client) GetMinorVersions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMinorVersionsRequest(c.Server)
 	if err != nil {
@@ -1158,13 +1601,13 @@ func (c *Client) GetMinorVersions(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
-// GetClusterResourceGroups Get cluster resource groups
+// GetDeploymentManagers Get deployment managers
 //
-// Returns the list of cluster resource groups.
+// Returns the list of deployment managers.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups (the `GetClusterResourceGroups` operationId).
-func (c *Client) GetClusterResourceGroups(ctx context.Context, params *GetClusterResourceGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourceGroupsRequest(c.Server, params)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers (the `GetDeploymentManagers` operationId).
+func (c *Client) GetDeploymentManagers(ctx context.Context, params *GetDeploymentManagersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeploymentManagersRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1175,13 +1618,13 @@ func (c *Client) GetClusterResourceGroups(ctx context.Context, params *GetCluste
 	return c.Client.Do(req)
 }
 
-// GetClusterResourceGroup Get a cluster resource group
+// GetDeploymentManager Get deployment manager
 //
-// Returns the details of a cluster resource group.
+// Returns the details of a deployment manager.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups/{clusterResourceGroupId} (the `GetClusterResourceGroup` operationId).
-func (c *Client) GetClusterResourceGroup(ctx context.Context, clusterResourceGroupId ClusterResourceGroupId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourceGroupRequest(c.Server, clusterResourceGroupId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers/{deploymentManagerId} (the `GetDeploymentManager` operationId).
+func (c *Client) GetDeploymentManager(ctx context.Context, deploymentManagerId DeploymentManagerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeploymentManagerRequest(c.Server, deploymentManagerId)
 	if err != nil {
 		return nil, err
 	}
@@ -1192,13 +1635,13 @@ func (c *Client) GetClusterResourceGroup(ctx context.Context, clusterResourceGro
 	return c.Client.Do(req)
 }
 
-// GetClusterResourceTypes Get cluster resource types
+// GetInternalResourceById Get a resource by ID
 //
-// Returns the list of cluster resource types.
+// Internal endpoint to get a resource directly by ID without needing to know the resource pool.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes (the `GetClusterResourceTypes` operationId).
-func (c *Client) GetClusterResourceTypes(ctx context.Context, params *GetClusterResourceTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourceTypesRequest(c.Server, params)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/internal/resources/{resourceId} (the `GetInternalResourceById` operationId).
+func (c *Client) GetInternalResourceById(ctx context.Context, resourceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInternalResourceByIdRequest(c.Server, resourceId)
 	if err != nil {
 		return nil, err
 	}
@@ -1209,13 +1652,13 @@ func (c *Client) GetClusterResourceTypes(ctx context.Context, params *GetCluster
 	return c.Client.Do(req)
 }
 
-// GetClusterResourceType Get a node cluster type
+// GetLocations Get locations
 //
-// Returns the details of a node cluster type.
+// Returns the list of locations where O-Cloud Sites can be available.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
-func (c *Client) GetClusterResourceType(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourceTypeRequest(c.Server, clusterResourceTypeId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/locations (the `GetLocations` operationId).
+func (c *Client) GetLocations(ctx context.Context, params *GetLocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLocationsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1226,13 +1669,13 @@ func (c *Client) GetClusterResourceType(ctx context.Context, clusterResourceType
 	return c.Client.Do(req)
 }
 
-// GetClusterResources Get cluster resources
+// GetLocation Get a location
 //
-// Returns the list of cluster resources.
+// Returns the details of a location.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources (the `GetClusterResources` operationId).
-func (c *Client) GetClusterResources(ctx context.Context, params *GetClusterResourcesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourcesRequest(c.Server, params)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/locations/{globalLocationId} (the `GetLocation` operationId).
+func (c *Client) GetLocation(ctx context.Context, globalLocationId GlobalLocationId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLocationRequest(c.Server, globalLocationId)
 	if err != nil {
 		return nil, err
 	}
@@ -1243,13 +1686,13 @@ func (c *Client) GetClusterResources(ctx context.Context, params *GetClusterReso
 	return c.Client.Do(req)
 }
 
-// GetClusterResource Get a cluster resource
+// GetOCloudSites Get O-Cloud sites
 //
-// Returns the details of a cluster resource.
+// Returns the list of O-Cloud sites.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources/{clusterResourceId} (the `GetClusterResource` operationId).
-func (c *Client) GetClusterResource(ctx context.Context, clusterResourceId ClusterResourceId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetClusterResourceRequest(c.Server, clusterResourceId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites (the `GetOCloudSites` operationId).
+func (c *Client) GetOCloudSites(ctx context.Context, params *GetOCloudSitesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOCloudSitesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1260,13 +1703,13 @@ func (c *Client) GetClusterResource(ctx context.Context, clusterResourceId Clust
 	return c.Client.Do(req)
 }
 
-// GetNodeClusterTypes Get node cluster types
+// GetOCloudSite Get an O-Cloud site
 //
-// Returns the list of node cluster types.
+// Returns the details of an O-Cloud site.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes (the `GetNodeClusterTypes` operationId).
-func (c *Client) GetNodeClusterTypes(ctx context.Context, params *GetNodeClusterTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNodeClusterTypesRequest(c.Server, params)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites/{oCloudSiteId} (the `GetOCloudSite` operationId).
+func (c *Client) GetOCloudSite(ctx context.Context, oCloudSiteId OCloudSiteId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOCloudSiteRequest(c.Server, oCloudSiteId)
 	if err != nil {
 		return nil, err
 	}
@@ -1277,13 +1720,11 @@ func (c *Client) GetNodeClusterTypes(ctx context.Context, params *GetNodeCluster
 	return c.Client.Do(req)
 }
 
-// GetNodeClusterType Get a node cluster type
+// GetPerformanceDictionary Read the performance dictionary for this dictionary ID
 //
-// Returns the details of a node cluster type.
-//
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId} (the `GetNodeClusterType` operationId).
-func (c *Client) GetNodeClusterType(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNodeClusterTypeRequest(c.Server, nodeClusterTypeId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+func (c *Client) GetPerformanceDictionary(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPerformanceDictionaryRequest(c.Server, performanceDictionaryId)
 	if err != nil {
 		return nil, err
 	}
@@ -1294,13 +1735,13 @@ func (c *Client) GetNodeClusterType(ctx context.Context, nodeClusterTypeId NodeC
 	return c.Client.Do(req)
 }
 
-// GetNodeClusterTypeAlarmDictionary Get an alarm dictionary for a node cluster type
+// GetResourcePools Get resource pools
 //
-// Returns the alarm dictionary for a node cluster type.
+// Returns the list of resource pools.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
-func (c *Client) GetNodeClusterTypeAlarmDictionary(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNodeClusterTypeAlarmDictionaryRequest(c.Server, nodeClusterTypeId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools (the `GetResourcePools` operationId).
+func (c *Client) GetResourcePools(ctx context.Context, params *GetResourcePoolsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourcePoolsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1311,13 +1752,13 @@ func (c *Client) GetNodeClusterTypeAlarmDictionary(ctx context.Context, nodeClus
 	return c.Client.Do(req)
 }
 
-// GetNodeClusters Get node clusters
+// GetResourcePool Get a resource pool
 //
-// Returns the list of node clusters.
+// Returns the details of a resource pool.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters (the `GetNodeClusters` operationId).
-func (c *Client) GetNodeClusters(ctx context.Context, params *GetNodeClustersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNodeClustersRequest(c.Server, params)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId} (the `GetResourcePool` operationId).
+func (c *Client) GetResourcePool(ctx context.Context, resourcePoolId ResourcePoolId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourcePoolRequest(c.Server, resourcePoolId)
 	if err != nil {
 		return nil, err
 	}
@@ -1328,13 +1769,96 @@ func (c *Client) GetNodeClusters(ctx context.Context, params *GetNodeClustersPar
 	return c.Client.Do(req)
 }
 
-// GetNodeCluster Get a node cluster
+// GetResources Get resources in a resource pool
 //
-// Returns the details of a node cluster.
+// Returns the details of resources in a resource pool.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
-func (c *Client) GetNodeCluster(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNodeClusterRequest(c.Server, nodeClusterId)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources (the `GetResources` operationId).
+func (c *Client) GetResources(ctx context.Context, resourcePoolId ResourcePoolId, params *GetResourcesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourcesRequest(c.Server, resourcePoolId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetResource Get a resource in a resource pool
+//
+// Returns the details of a resource in a resource pool.
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources/{resourceId} (the `GetResource` operationId).
+func (c *Client) GetResource(ctx context.Context, resourcePoolId ResourcePoolId, resourceId ResourceId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourceRequest(c.Server, resourcePoolId, resourceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetResourceTypes Get resource types
+//
+// Returns the list of resource types.
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes (the `GetResourceTypes` operationId).
+func (c *Client) GetResourceTypes(ctx context.Context, params *GetResourceTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourceTypesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetResourceType Get a resource type
+//
+// Returns the details of a resource type.
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId} (the `GetResourceType` operationId).
+func (c *Client) GetResourceType(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourceTypeRequest(c.Server, resourceTypeId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetResourceTypeAlarmDictionary Get an alarm dictionary for a resource type
+//
+// Returns the alarm dictionary for a resource type.
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/alarmDictionary (the `GetResourceTypeAlarmDictionary` operationId).
+func (c *Client) GetResourceTypeAlarmDictionary(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourceTypeAlarmDictionaryRequest(c.Server, resourceTypeId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetResourceTypePerformanceDictionary Read the performance dictionary for this resourceType
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/performanceDictionary (the `GetResourceTypePerformanceDictionary` operationId).
+func (c *Client) GetResourceTypePerformanceDictionary(ctx context.Context, resourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetResourceTypePerformanceDictionaryRequest(c.Server, resourceTypeId)
 	if err != nil {
 		return nil, err
 	}
@@ -1347,9 +1871,9 @@ func (c *Client) GetNodeCluster(ctx context.Context, nodeClusterId NodeClusterId
 
 // GetSubscriptions Get subscriptions
 //
-// Returns the list of cluster subscriptions.
+// Returns the list of inventory subscriptions.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions (the `GetSubscriptions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions (the `GetSubscriptions` operationId).
 func (c *Client) GetSubscriptions(ctx context.Context, params *GetSubscriptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSubscriptionsRequest(c.Server, params)
 	if err != nil {
@@ -1364,11 +1888,11 @@ func (c *Client) GetSubscriptions(ctx context.Context, params *GetSubscriptionsP
 
 // CreateSubscriptionWithBody Create subscriptions
 //
-// Creates an cluster subscription.
+// Creates an inventory subscriptions.
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 func (c *Client) CreateSubscriptionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateSubscriptionRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1383,11 +1907,11 @@ func (c *Client) CreateSubscriptionWithBody(ctx context.Context, contentType str
 
 // CreateSubscription Create subscriptions
 //
-// Creates an cluster subscription.
+// Creates an inventory subscriptions.
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 func (c *Client) CreateSubscription(ctx context.Context, body CreateSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateSubscriptionRequest(c.Server, body)
 	if err != nil {
@@ -1404,7 +1928,7 @@ func (c *Client) CreateSubscription(ctx context.Context, body CreateSubscription
 //
 // Deletes a subscription.
 //
-// Corresponds with DELETE /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
+// Corresponds with DELETE /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
 func (c *Client) DeleteSubscription(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteSubscriptionRequest(c.Server, subscriptionId)
 	if err != nil {
@@ -1421,7 +1945,7 @@ func (c *Client) DeleteSubscription(ctx context.Context, subscriptionId Subscrip
 //
 // Returns the details of a subscription.
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
 func (c *Client) GetSubscription(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSubscriptionRequest(c.Server, subscriptionId)
 	if err != nil {
@@ -1443,7 +1967,7 @@ func NewGetAllVersionsRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/api_versions"
+	operationPath := "/O2ims_infrastructureInventory/api_versions"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1451,6 +1975,84 @@ func NewGetAllVersionsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCloudInfoRequest constructs an http.Request for the GetCloudInfo method
+func NewGetCloudInfoRequest(server string, params *GetCloudInfoParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AllFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -1470,7 +2072,7 @@ func NewGetAlarmDictionariesRequest(server string, params *GetAlarmDictionariesP
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/alarmDictionaries"
+	operationPath := "/O2ims_infrastructureInventory/v2/alarmDictionaries"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1567,7 +2169,7 @@ func NewGetAlarmDictionaryRequest(server string, alarmDictionaryId externalRef0.
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/alarmDictionaries/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/alarmDictionaries/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1594,7 +2196,7 @@ func NewGetMinorVersionsRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/api_versions"
+	operationPath := "/O2ims_infrastructureInventory/v2/api_versions"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1612,8 +2214,8 @@ func NewGetMinorVersionsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewGetClusterResourceGroupsRequest constructs an http.Request for the GetClusterResourceGroups method
-func NewGetClusterResourceGroupsRequest(server string, params *GetClusterResourceGroupsParams) (*http.Request, error) {
+// NewGetDeploymentManagersRequest constructs an http.Request for the GetDeploymentManagers method
+func NewGetDeploymentManagersRequest(server string, params *GetDeploymentManagersParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1621,131 +2223,7 @@ func NewGetClusterResourceGroupsRequest(server string, params *GetClusterResourc
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResourceGroups"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.AllFields != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ExcludeFields != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Fields != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Filter != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetClusterResourceGroupRequest constructs an http.Request for the GetClusterResourceGroup method
-func NewGetClusterResourceGroupRequest(server string, clusterResourceGroupId ClusterResourceGroupId) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "clusterResourceGroupId", clusterResourceGroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResourceGroups/" + pathParam0
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetClusterResourceTypesRequest constructs an http.Request for the GetClusterResourceTypes method
-func NewGetClusterResourceTypesRequest(server string, params *GetClusterResourceTypesParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResourceTypes"
+	operationPath := "/O2ims_infrastructureInventory/v2/deploymentManagers"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1826,13 +2304,13 @@ func NewGetClusterResourceTypesRequest(server string, params *GetClusterResource
 	return req, nil
 }
 
-// NewGetClusterResourceTypeRequest constructs an http.Request for the GetClusterResourceType method
-func NewGetClusterResourceTypeRequest(server string, clusterResourceTypeId ClusterResourceTypeId) (*http.Request, error) {
+// NewGetDeploymentManagerRequest constructs an http.Request for the GetDeploymentManager method
+func NewGetDeploymentManagerRequest(server string, deploymentManagerId DeploymentManagerId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "clusterResourceTypeId", clusterResourceTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "deploymentManagerId", deploymentManagerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -1842,7 +2320,7 @@ func NewGetClusterResourceTypeRequest(server string, clusterResourceTypeId Clust
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResourceTypes/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/deploymentManagers/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1860,8 +2338,42 @@ func NewGetClusterResourceTypeRequest(server string, clusterResourceTypeId Clust
 	return req, nil
 }
 
-// NewGetClusterResourcesRequest constructs an http.Request for the GetClusterResources method
-func NewGetClusterResourcesRequest(server string, params *GetClusterResourcesParams) (*http.Request, error) {
+// NewGetInternalResourceByIdRequest constructs an http.Request for the GetInternalResourceById method
+func NewGetInternalResourceByIdRequest(server string, resourceId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourceId", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/internal/resources/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLocationsRequest constructs an http.Request for the GetLocations method
+func NewGetLocationsRequest(server string, params *GetLocationsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1869,7 +2381,7 @@ func NewGetClusterResourcesRequest(server string, params *GetClusterResourcesPar
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResources"
+	operationPath := "/O2ims_infrastructureInventory/v2/locations"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1950,13 +2462,13 @@ func NewGetClusterResourcesRequest(server string, params *GetClusterResourcesPar
 	return req, nil
 }
 
-// NewGetClusterResourceRequest constructs an http.Request for the GetClusterResource method
-func NewGetClusterResourceRequest(server string, clusterResourceId ClusterResourceId) (*http.Request, error) {
+// NewGetLocationRequest constructs an http.Request for the GetLocation method
+func NewGetLocationRequest(server string, globalLocationId GlobalLocationId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "clusterResourceId", clusterResourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "globalLocationId", globalLocationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -1966,7 +2478,7 @@ func NewGetClusterResourceRequest(server string, clusterResourceId ClusterResour
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/clusterResources/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/locations/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1984,8 +2496,8 @@ func NewGetClusterResourceRequest(server string, clusterResourceId ClusterResour
 	return req, nil
 }
 
-// NewGetNodeClusterTypesRequest constructs an http.Request for the GetNodeClusterTypes method
-func NewGetNodeClusterTypesRequest(server string, params *GetNodeClusterTypesParams) (*http.Request, error) {
+// NewGetOCloudSitesRequest constructs an http.Request for the GetOCloudSites method
+func NewGetOCloudSitesRequest(server string, params *GetOCloudSitesParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1993,7 +2505,7 @@ func NewGetNodeClusterTypesRequest(server string, params *GetNodeClusterTypesPar
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusterTypes"
+	operationPath := "/O2ims_infrastructureInventory/v2/oCloudSites"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2074,13 +2586,13 @@ func NewGetNodeClusterTypesRequest(server string, params *GetNodeClusterTypesPar
 	return req, nil
 }
 
-// NewGetNodeClusterTypeRequest constructs an http.Request for the GetNodeClusterType method
-func NewGetNodeClusterTypeRequest(server string, nodeClusterTypeId NodeClusterTypeId) (*http.Request, error) {
+// NewGetOCloudSiteRequest constructs an http.Request for the GetOCloudSite method
+func NewGetOCloudSiteRequest(server string, oCloudSiteId OCloudSiteId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "nodeClusterTypeId", nodeClusterTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "oCloudSiteId", oCloudSiteId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -2090,7 +2602,7 @@ func NewGetNodeClusterTypeRequest(server string, nodeClusterTypeId NodeClusterTy
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusterTypes/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/oCloudSites/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2108,13 +2620,13 @@ func NewGetNodeClusterTypeRequest(server string, nodeClusterTypeId NodeClusterTy
 	return req, nil
 }
 
-// NewGetNodeClusterTypeAlarmDictionaryRequest constructs an http.Request for the GetNodeClusterTypeAlarmDictionary method
-func NewGetNodeClusterTypeAlarmDictionaryRequest(server string, nodeClusterTypeId NodeClusterTypeId) (*http.Request, error) {
+// NewGetPerformanceDictionaryRequest constructs an http.Request for the GetPerformanceDictionary method
+func NewGetPerformanceDictionaryRequest(server string, performanceDictionaryId openapi_types.UUID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "nodeClusterTypeId", nodeClusterTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "performanceDictionaryId", performanceDictionaryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -2124,7 +2636,7 @@ func NewGetNodeClusterTypeAlarmDictionaryRequest(server string, nodeClusterTypeI
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusterTypes/" + pathParam0 + "/alarmDictionary"
+	operationPath := "/O2ims_infrastructureInventory/v2/performanceDictionaries/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2142,8 +2654,8 @@ func NewGetNodeClusterTypeAlarmDictionaryRequest(server string, nodeClusterTypeI
 	return req, nil
 }
 
-// NewGetNodeClustersRequest constructs an http.Request for the GetNodeClusters method
-func NewGetNodeClustersRequest(server string, params *GetNodeClustersParams) (*http.Request, error) {
+// NewGetResourcePoolsRequest constructs an http.Request for the GetResourcePools method
+func NewGetResourcePoolsRequest(server string, params *GetResourcePoolsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -2151,7 +2663,7 @@ func NewGetNodeClustersRequest(server string, params *GetNodeClustersParams) (*h
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusters"
+	operationPath := "/O2ims_infrastructureInventory/v2/resourcePools"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2232,13 +2744,13 @@ func NewGetNodeClustersRequest(server string, params *GetNodeClustersParams) (*h
 	return req, nil
 }
 
-// NewGetNodeClusterRequest constructs an http.Request for the GetNodeCluster method
-func NewGetNodeClusterRequest(server string, nodeClusterId NodeClusterId) (*http.Request, error) {
+// NewGetResourcePoolRequest constructs an http.Request for the GetResourcePool method
+func NewGetResourcePoolRequest(server string, resourcePoolId ResourcePoolId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "nodeClusterId", nodeClusterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourcePoolId", resourcePoolId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -2248,7 +2760,337 @@ func NewGetNodeClusterRequest(server string, nodeClusterId NodeClusterId) (*http
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/nodeClusters/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/resourcePools/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourcesRequest constructs an http.Request for the GetResources method
+func NewGetResourcesRequest(server string, resourcePoolId ResourcePoolId, params *GetResourcesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourcePoolId", resourcePoolId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourcePools/" + pathParam0 + "/resources"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AllFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourceRequest constructs an http.Request for the GetResource method
+func NewGetResourceRequest(server string, resourcePoolId ResourcePoolId, resourceId ResourceId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourcePoolId", resourcePoolId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "resourceId", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourcePools/" + pathParam0 + "/resources/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourceTypesRequest constructs an http.Request for the GetResourceTypes method
+func NewGetResourceTypesRequest(server string, params *GetResourceTypesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourceTypes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AllFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeFields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourceTypeRequest constructs an http.Request for the GetResourceType method
+func NewGetResourceTypeRequest(server string, resourceTypeId ResourceTypeId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourceTypeId", resourceTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourceTypes/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourceTypeAlarmDictionaryRequest constructs an http.Request for the GetResourceTypeAlarmDictionary method
+func NewGetResourceTypeAlarmDictionaryRequest(server string, resourceTypeId ResourceTypeId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourceTypeId", resourceTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourceTypes/" + pathParam0 + "/alarmDictionary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetResourceTypePerformanceDictionaryRequest constructs an http.Request for the GetResourceTypePerformanceDictionary method
+func NewGetResourceTypePerformanceDictionaryRequest(server string, resourceTypeId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resourceTypeId", resourceTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/O2ims_infrastructureInventory/v2/resourceTypes/" + pathParam0 + "/performanceDictionary"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2275,7 +3117,7 @@ func NewGetSubscriptionsRequest(server string, params *GetSubscriptionsParams) (
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/subscriptions"
+	operationPath := "/O2ims_infrastructureInventory/v2/subscriptions"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2294,9 +3136,9 @@ func NewGetSubscriptionsRequest(server string, params *GetSubscriptionsParams) (
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.AllFields != nil {
+		if params.ExcludeFields != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -2306,9 +3148,9 @@ func NewGetSubscriptionsRequest(server string, params *GetSubscriptionsParams) (
 
 		}
 
-		if params.ExcludeFields != nil {
+		if params.AllFields != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_fields", *params.ExcludeFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all_fields", *params.AllFields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -2376,7 +3218,7 @@ func NewCreateSubscriptionRequestWithBody(server string, contentType string, bod
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/subscriptions"
+	operationPath := "/O2ims_infrastructureInventory/v2/subscriptions"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2412,7 +3254,7 @@ func NewDeleteSubscriptionRequest(server string, subscriptionId SubscriptionId) 
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/subscriptions/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/subscriptions/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2446,7 +3288,7 @@ func NewGetSubscriptionRequest(server string, subscriptionId SubscriptionId) (*h
 		return nil, err
 	}
 
-	operationPath := "/O2ims_infrastructureCluster/v1/subscriptions/" + pathParam0
+	operationPath := "/O2ims_infrastructureInventory/v2/subscriptions/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2514,8 +3356,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/api_versions (the `GetAllVersions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/api_versions (the `GetAllVersions` operationId).
 	GetAllVersionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAllVersionsResponse, error)
+
+	// GetCloudInfoWithResponse Get O-Cloud info
+	//
+	// Returns the details of the O-Cloud instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2 (the `GetCloudInfo` operationId).
+	GetCloudInfoWithResponse(ctx context.Context, params *GetCloudInfoParams, reqEditors ...RequestEditorFn) (*GetCloudInfoResponse, error)
 
 	// GetAlarmDictionariesWithResponse Get alarm dictionaries
 	//
@@ -2523,7 +3374,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries (the `GetAlarmDictionaries` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries (the `GetAlarmDictionaries` operationId).
 	GetAlarmDictionariesWithResponse(ctx context.Context, params *GetAlarmDictionariesParams, reqEditors ...RequestEditorFn) (*GetAlarmDictionariesResponse, error)
 
 	// GetAlarmDictionaryWithResponse Get an alarm dictionary
@@ -2532,7 +3383,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
 	GetAlarmDictionaryWithResponse(ctx context.Context, alarmDictionaryId externalRef0.AlarmDictionaryId, reqEditors ...RequestEditorFn) (*GetAlarmDictionaryResponse, error)
 
 	// GetMinorVersionsWithResponse Get minor API versions
@@ -2541,133 +3392,174 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/api_versions (the `GetMinorVersions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/api_versions (the `GetMinorVersions` operationId).
 	GetMinorVersionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMinorVersionsResponse, error)
 
-	// GetClusterResourceGroupsWithResponse Get cluster resource groups
+	// GetDeploymentManagersWithResponse Get deployment managers
 	//
-	// Returns the list of cluster resource groups.
+	// Returns the list of deployment managers.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups (the `GetClusterResourceGroups` operationId).
-	GetClusterResourceGroupsWithResponse(ctx context.Context, params *GetClusterResourceGroupsParams, reqEditors ...RequestEditorFn) (*GetClusterResourceGroupsResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers (the `GetDeploymentManagers` operationId).
+	GetDeploymentManagersWithResponse(ctx context.Context, params *GetDeploymentManagersParams, reqEditors ...RequestEditorFn) (*GetDeploymentManagersResponse, error)
 
-	// GetClusterResourceGroupWithResponse Get a cluster resource group
+	// GetDeploymentManagerWithResponse Get deployment manager
 	//
-	// Returns the details of a cluster resource group.
+	// Returns the details of a deployment manager.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups/{clusterResourceGroupId} (the `GetClusterResourceGroup` operationId).
-	GetClusterResourceGroupWithResponse(ctx context.Context, clusterResourceGroupId ClusterResourceGroupId, reqEditors ...RequestEditorFn) (*GetClusterResourceGroupResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers/{deploymentManagerId} (the `GetDeploymentManager` operationId).
+	GetDeploymentManagerWithResponse(ctx context.Context, deploymentManagerId DeploymentManagerId, reqEditors ...RequestEditorFn) (*GetDeploymentManagerResponse, error)
 
-	// GetClusterResourceTypesWithResponse Get cluster resource types
+	// GetInternalResourceByIdWithResponse Get a resource by ID
 	//
-	// Returns the list of cluster resource types.
+	// Internal endpoint to get a resource directly by ID without needing to know the resource pool.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes (the `GetClusterResourceTypes` operationId).
-	GetClusterResourceTypesWithResponse(ctx context.Context, params *GetClusterResourceTypesParams, reqEditors ...RequestEditorFn) (*GetClusterResourceTypesResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/internal/resources/{resourceId} (the `GetInternalResourceById` operationId).
+	GetInternalResourceByIdWithResponse(ctx context.Context, resourceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInternalResourceByIdResponse, error)
 
-	// GetClusterResourceTypeWithResponse Get a node cluster type
+	// GetLocationsWithResponse Get locations
 	//
-	// Returns the details of a node cluster type.
+	// Returns the list of locations where O-Cloud Sites can be available.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
-	GetClusterResourceTypeWithResponse(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*GetClusterResourceTypeResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/locations (the `GetLocations` operationId).
+	GetLocationsWithResponse(ctx context.Context, params *GetLocationsParams, reqEditors ...RequestEditorFn) (*GetLocationsResponse, error)
 
-	// GetClusterResourcesWithResponse Get cluster resources
+	// GetLocationWithResponse Get a location
 	//
-	// Returns the list of cluster resources.
+	// Returns the details of a location.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources (the `GetClusterResources` operationId).
-	GetClusterResourcesWithResponse(ctx context.Context, params *GetClusterResourcesParams, reqEditors ...RequestEditorFn) (*GetClusterResourcesResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/locations/{globalLocationId} (the `GetLocation` operationId).
+	GetLocationWithResponse(ctx context.Context, globalLocationId GlobalLocationId, reqEditors ...RequestEditorFn) (*GetLocationResponse, error)
 
-	// GetClusterResourceWithResponse Get a cluster resource
+	// GetOCloudSitesWithResponse Get O-Cloud sites
 	//
-	// Returns the details of a cluster resource.
+	// Returns the list of O-Cloud sites.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources/{clusterResourceId} (the `GetClusterResource` operationId).
-	GetClusterResourceWithResponse(ctx context.Context, clusterResourceId ClusterResourceId, reqEditors ...RequestEditorFn) (*GetClusterResourceResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites (the `GetOCloudSites` operationId).
+	GetOCloudSitesWithResponse(ctx context.Context, params *GetOCloudSitesParams, reqEditors ...RequestEditorFn) (*GetOCloudSitesResponse, error)
 
-	// GetNodeClusterTypesWithResponse Get node cluster types
+	// GetOCloudSiteWithResponse Get an O-Cloud site
 	//
-	// Returns the list of node cluster types.
+	// Returns the details of an O-Cloud site.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes (the `GetNodeClusterTypes` operationId).
-	GetNodeClusterTypesWithResponse(ctx context.Context, params *GetNodeClusterTypesParams, reqEditors ...RequestEditorFn) (*GetNodeClusterTypesResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites/{oCloudSiteId} (the `GetOCloudSite` operationId).
+	GetOCloudSiteWithResponse(ctx context.Context, oCloudSiteId OCloudSiteId, reqEditors ...RequestEditorFn) (*GetOCloudSiteResponse, error)
 
-	// GetNodeClusterTypeWithResponse Get a node cluster type
-	//
-	// Returns the details of a node cluster type.
+	// GetPerformanceDictionaryWithResponse Read the performance dictionary for this dictionary ID
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId} (the `GetNodeClusterType` operationId).
-	GetNodeClusterTypeWithResponse(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*GetNodeClusterTypeResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+	GetPerformanceDictionaryWithResponse(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPerformanceDictionaryResponse, error)
 
-	// GetNodeClusterTypeAlarmDictionaryWithResponse Get an alarm dictionary for a node cluster type
+	// GetResourcePoolsWithResponse Get resource pools
 	//
-	// Returns the alarm dictionary for a node cluster type.
+	// Returns the list of resource pools.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
-	GetNodeClusterTypeAlarmDictionaryWithResponse(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*GetNodeClusterTypeAlarmDictionaryResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools (the `GetResourcePools` operationId).
+	GetResourcePoolsWithResponse(ctx context.Context, params *GetResourcePoolsParams, reqEditors ...RequestEditorFn) (*GetResourcePoolsResponse, error)
 
-	// GetNodeClustersWithResponse Get node clusters
+	// GetResourcePoolWithResponse Get a resource pool
 	//
-	// Returns the list of node clusters.
+	// Returns the details of a resource pool.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters (the `GetNodeClusters` operationId).
-	GetNodeClustersWithResponse(ctx context.Context, params *GetNodeClustersParams, reqEditors ...RequestEditorFn) (*GetNodeClustersResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId} (the `GetResourcePool` operationId).
+	GetResourcePoolWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, reqEditors ...RequestEditorFn) (*GetResourcePoolResponse, error)
 
-	// GetNodeClusterWithResponse Get a node cluster
+	// GetResourcesWithResponse Get resources in a resource pool
 	//
-	// Returns the details of a node cluster.
+	// Returns the details of resources in a resource pool.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
-	GetNodeClusterWithResponse(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*GetNodeClusterResponse, error)
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources (the `GetResources` operationId).
+	GetResourcesWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, params *GetResourcesParams, reqEditors ...RequestEditorFn) (*GetResourcesResponse, error)
+
+	// GetResourceWithResponse Get a resource in a resource pool
+	//
+	// Returns the details of a resource in a resource pool.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources/{resourceId} (the `GetResource` operationId).
+	GetResourceWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, resourceId ResourceId, reqEditors ...RequestEditorFn) (*GetResourceResponse, error)
+
+	// GetResourceTypesWithResponse Get resource types
+	//
+	// Returns the list of resource types.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes (the `GetResourceTypes` operationId).
+	GetResourceTypesWithResponse(ctx context.Context, params *GetResourceTypesParams, reqEditors ...RequestEditorFn) (*GetResourceTypesResponse, error)
+
+	// GetResourceTypeWithResponse Get a resource type
+	//
+	// Returns the details of a resource type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId} (the `GetResourceType` operationId).
+	GetResourceTypeWithResponse(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*GetResourceTypeResponse, error)
+
+	// GetResourceTypeAlarmDictionaryWithResponse Get an alarm dictionary for a resource type
+	//
+	// Returns the alarm dictionary for a resource type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/alarmDictionary (the `GetResourceTypeAlarmDictionary` operationId).
+	GetResourceTypeAlarmDictionaryWithResponse(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*GetResourceTypeAlarmDictionaryResponse, error)
+
+	// GetResourceTypePerformanceDictionaryWithResponse Read the performance dictionary for this resourceType
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/performanceDictionary (the `GetResourceTypePerformanceDictionary` operationId).
+	GetResourceTypePerformanceDictionaryWithResponse(ctx context.Context, resourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetResourceTypePerformanceDictionaryResponse, error)
 
 	// GetSubscriptionsWithResponse Get subscriptions
 	//
-	// Returns the list of cluster subscriptions.
+	// Returns the list of inventory subscriptions.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions (the `GetSubscriptions` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions (the `GetSubscriptions` operationId).
 	GetSubscriptionsWithResponse(ctx context.Context, params *GetSubscriptionsParams, reqEditors ...RequestEditorFn) (*GetSubscriptionsResponse, error)
 
 	// CreateSubscriptionWithBodyWithResponse Create subscriptions
 	//
-	// Creates an cluster subscription.
+	// Creates an inventory subscriptions.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+	// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 	CreateSubscriptionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSubscriptionResponse, error)
 
 	// CreateSubscriptionWithResponse Create subscriptions
 	//
-	// Creates an cluster subscription.
+	// Creates an inventory subscriptions.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+	// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 	CreateSubscriptionWithResponse(ctx context.Context, body CreateSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSubscriptionResponse, error)
 
 	// DeleteSubscriptionWithResponse Delete subscription
@@ -2676,7 +3568,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with DELETE /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
+	// Corresponds with DELETE /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
 	DeleteSubscriptionWithResponse(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*DeleteSubscriptionResponse, error)
 
 	// GetSubscriptionWithResponse Get subscription
@@ -2685,7 +3577,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
+	// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
 	GetSubscriptionWithResponse(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*GetSubscriptionResponse, error)
 }
 
@@ -2752,6 +3644,75 @@ func (r GetAllVersionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAllVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCloudInfoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OCloudInfo
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCloudInfoResponse) GetJSON200() *OCloudInfo {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetCloudInfoResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCloudInfoResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCloudInfoResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetCloudInfoResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCloudInfoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCloudInfoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCloudInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCloudInfoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2972,11 +3933,11 @@ func (r GetMinorVersionsResponse) ContentType() string {
 	return ""
 }
 
-type GetClusterResourceGroupsResponse struct {
+type GetDeploymentManagersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]ClusterResourceGroup
+	JSON200 *[]DeploymentManager
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -2988,37 +3949,37 @@ type GetClusterResourceGroupsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourceGroupsResponse) GetJSON200() *[]ClusterResourceGroup {
+func (r GetDeploymentManagersResponse) GetJSON200() *[]DeploymentManager {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourceGroupsResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagersResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourceGroupsResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagersResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourceGroupsResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagersResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourceGroupsResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagersResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetClusterResourceGroupsResponse) GetBody() []byte {
+func (r GetDeploymentManagersResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetClusterResourceGroupsResponse) Status() string {
+func (r GetDeploymentManagersResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3026,7 +3987,7 @@ func (r GetClusterResourceGroupsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourceGroupsResponse) StatusCode() int {
+func (r GetDeploymentManagersResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3034,163 +3995,18 @@ func (r GetClusterResourceGroupsResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourceGroupsResponse) ContentType() string {
+func (r GetDeploymentManagersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetClusterResourceGroupResponse struct {
+type GetDeploymentManagerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ClusterResourceGroup
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationProblemJSON403 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *externalRef0.ProblemDetails
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourceGroupResponse) GetJSON200() *ClusterResourceGroup {
-	return r.JSON200
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourceGroupResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourceGroupResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourceGroupResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON403
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetClusterResourceGroupResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourceGroupResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r GetClusterResourceGroupResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetClusterResourceGroupResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourceGroupResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourceGroupResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetClusterResourceTypesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]ClusterResourceType
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationProblemJSON403 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *externalRef0.ProblemDetails
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourceTypesResponse) GetJSON200() *[]ClusterResourceType {
-	return r.JSON200
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourceTypesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourceTypesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourceTypesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON403
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourceTypesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r GetClusterResourceTypesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetClusterResourceTypesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourceTypesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourceTypesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetClusterResourceTypeResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ClusterResourceType
+	JSON200 *DeploymentManager
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3204,42 +4020,42 @@ type GetClusterResourceTypeResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourceTypeResponse) GetJSON200() *ClusterResourceType {
+func (r GetDeploymentManagerResponse) GetJSON200() *DeploymentManager {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourceTypeResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagerResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourceTypeResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagerResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourceTypeResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagerResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetClusterResourceTypeResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagerResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourceTypeResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetDeploymentManagerResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetClusterResourceTypeResponse) GetBody() []byte {
+func (r GetDeploymentManagerResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetClusterResourceTypeResponse) Status() string {
+func (r GetDeploymentManagerResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3247,7 +4063,7 @@ func (r GetClusterResourceTypeResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourceTypeResponse) StatusCode() int {
+func (r GetDeploymentManagerResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3255,18 +4071,73 @@ func (r GetClusterResourceTypeResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourceTypeResponse) ContentType() string {
+func (r GetDeploymentManagerResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetClusterResourcesResponse struct {
+type GetInternalResourceByIdResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]ClusterResource
+	JSON200 *Resource
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInternalResourceByIdResponse) GetJSON200() *Resource {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetInternalResourceByIdResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetInternalResourceByIdResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInternalResourceByIdResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInternalResourceByIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInternalResourceByIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInternalResourceByIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLocationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]LocationInfo
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3278,37 +4149,37 @@ type GetClusterResourcesResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourcesResponse) GetJSON200() *[]ClusterResource {
+func (r GetLocationsResponse) GetJSON200() *[]LocationInfo {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourcesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetLocationsResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourcesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetLocationsResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourcesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetLocationsResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourcesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetLocationsResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetClusterResourcesResponse) GetBody() []byte {
+func (r GetLocationsResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetClusterResourcesResponse) Status() string {
+func (r GetLocationsResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3316,7 +4187,7 @@ func (r GetClusterResourcesResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourcesResponse) StatusCode() int {
+func (r GetLocationsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3324,18 +4195,18 @@ func (r GetClusterResourcesResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourcesResponse) ContentType() string {
+func (r GetLocationsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetClusterResourceResponse struct {
+type GetLocationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ClusterResource
+	JSON200 *LocationInfo
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3349,42 +4220,42 @@ type GetClusterResourceResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetClusterResourceResponse) GetJSON200() *ClusterResource {
+func (r GetLocationResponse) GetJSON200() *LocationInfo {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetClusterResourceResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetLocationResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetClusterResourceResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetLocationResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetClusterResourceResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetLocationResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetClusterResourceResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+func (r GetLocationResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetClusterResourceResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetLocationResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetClusterResourceResponse) GetBody() []byte {
+func (r GetLocationResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetClusterResourceResponse) Status() string {
+func (r GetLocationResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3392,7 +4263,7 @@ func (r GetClusterResourceResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetClusterResourceResponse) StatusCode() int {
+func (r GetLocationResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3400,18 +4271,18 @@ func (r GetClusterResourceResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetClusterResourceResponse) ContentType() string {
+func (r GetLocationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetNodeClusterTypesResponse struct {
+type GetOCloudSitesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]NodeClusterType
+	JSON200 *[]OCloudSiteInfo
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3423,37 +4294,37 @@ type GetNodeClusterTypesResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetNodeClusterTypesResponse) GetJSON200() *[]NodeClusterType {
+func (r GetOCloudSitesResponse) GetJSON200() *[]OCloudSiteInfo {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetNodeClusterTypesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetOCloudSitesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetNodeClusterTypesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetOCloudSitesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetNodeClusterTypesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetOCloudSitesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetNodeClusterTypesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetOCloudSitesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetNodeClusterTypesResponse) GetBody() []byte {
+func (r GetOCloudSitesResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetNodeClusterTypesResponse) Status() string {
+func (r GetOCloudSitesResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3461,7 +4332,7 @@ func (r GetNodeClusterTypesResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetNodeClusterTypesResponse) StatusCode() int {
+func (r GetOCloudSitesResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3469,18 +4340,18 @@ func (r GetNodeClusterTypesResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetNodeClusterTypesResponse) ContentType() string {
+func (r GetOCloudSitesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetNodeClusterTypeResponse struct {
+type GetOCloudSiteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *NodeClusterType
+	JSON200 *OCloudSiteInfo
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3494,42 +4365,42 @@ type GetNodeClusterTypeResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetNodeClusterTypeResponse) GetJSON200() *NodeClusterType {
+func (r GetOCloudSiteResponse) GetJSON200() *OCloudSiteInfo {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetNodeClusterTypeResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetOCloudSiteResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetNodeClusterTypeResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetOCloudSiteResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetNodeClusterTypeResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetOCloudSiteResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetNodeClusterTypeResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+func (r GetOCloudSiteResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetNodeClusterTypeResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetOCloudSiteResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetNodeClusterTypeResponse) GetBody() []byte {
+func (r GetOCloudSiteResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetNodeClusterTypeResponse) Status() string {
+func (r GetOCloudSiteResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3537,7 +4408,7 @@ func (r GetNodeClusterTypeResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetNodeClusterTypeResponse) StatusCode() int {
+func (r GetOCloudSiteResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3545,14 +4416,539 @@ func (r GetNodeClusterTypeResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetNodeClusterTypeResponse) ContentType() string {
+func (r GetOCloudSiteResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetNodeClusterTypeAlarmDictionaryResponse struct {
+type GetPerformanceDictionaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *externalRef0.PerformanceDictionary
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON501 the response for an HTTP 501 `application/problem+json` response
+	ApplicationProblemJSON501 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPerformanceDictionaryResponse) GetJSON200() *externalRef0.PerformanceDictionary {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetApplicationProblemJSON501 returns the response for an HTTP 501 `application/problem+json` response
+func (r GetPerformanceDictionaryResponse) GetApplicationProblemJSON501() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPerformanceDictionaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPerformanceDictionaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPerformanceDictionaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPerformanceDictionaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourcePoolsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ResourcePool
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourcePoolsResponse) GetJSON200() *[]ResourcePool {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourcePoolsResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourcePoolsResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourcePoolsResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourcePoolsResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourcePoolsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourcePoolsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourcePoolsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourcePoolsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourcePoolResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ResourcePool
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourcePoolResponse) GetJSON200() *ResourcePool {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourcePoolResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourcePoolResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourcePoolResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetResourcePoolResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourcePoolResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourcePoolResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourcePoolResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourcePoolResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourcePoolResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourcesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Resource
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourcesResponse) GetJSON200() *[]Resource {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourcesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourcesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourcesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetResourcesResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourcesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourcesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourcesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourcesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourcesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Resource
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourceResponse) GetJSON200() *Resource {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourceResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourceResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourceResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetResourceResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourceResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourceTypesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ResourceType
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourceTypesResponse) GetJSON200() *[]ResourceType {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourceTypesResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourceTypesResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourceTypesResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourceTypesResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourceTypesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourceTypesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourceTypesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourceTypesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourceTypeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ResourceType
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetResourceTypeResponse) GetJSON200() *ResourceType {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetResourceTypeResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetResourceTypeResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetResourceTypeResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetResourceTypeResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetResourceTypeResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetResourceTypeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetResourceTypeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetResourceTypeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetResourceTypeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetResourceTypeAlarmDictionaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
@@ -3570,42 +4966,42 @@ type GetNodeClusterTypeAlarmDictionaryResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetJSON200() *externalRef0.AlarmDictionary {
+func (r GetResourceTypeAlarmDictionaryResponse) GetJSON200() *externalRef0.AlarmDictionary {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetResourceTypeAlarmDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetResourceTypeAlarmDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetResourceTypeAlarmDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+func (r GetResourceTypeAlarmDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetResourceTypeAlarmDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r GetNodeClusterTypeAlarmDictionaryResponse) GetBody() []byte {
+func (r GetResourceTypeAlarmDictionaryResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetNodeClusterTypeAlarmDictionaryResponse) Status() string {
+func (r GetResourceTypeAlarmDictionaryResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3613,7 +5009,7 @@ func (r GetNodeClusterTypeAlarmDictionaryResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetNodeClusterTypeAlarmDictionaryResponse) StatusCode() int {
+func (r GetResourceTypeAlarmDictionaryResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3621,87 +5017,18 @@ func (r GetNodeClusterTypeAlarmDictionaryResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetNodeClusterTypeAlarmDictionaryResponse) ContentType() string {
+func (r GetResourceTypeAlarmDictionaryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type GetNodeClustersResponse struct {
+type GetResourceTypePerformanceDictionaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]NodeCluster
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationProblemJSON403 *externalRef0.ProblemDetails
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *externalRef0.ProblemDetails
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetNodeClustersResponse) GetJSON200() *[]NodeCluster {
-	return r.JSON200
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetNodeClustersResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetNodeClustersResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetNodeClustersResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON403
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetNodeClustersResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r GetNodeClustersResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetNodeClustersResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetNodeClustersResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetNodeClustersResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetNodeClusterResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *NodeCluster
+	JSON200 *externalRef0.PerformanceDictionary
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -3712,45 +5039,52 @@ type GetNodeClusterResponse struct {
 	ApplicationProblemJSON404 *externalRef0.ProblemDetails
 	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationProblemJSON500 *externalRef0.ProblemDetails
+	// ApplicationProblemJSON501 the response for an HTTP 501 `application/problem+json` response
+	ApplicationProblemJSON501 *externalRef0.ProblemDetails
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetNodeClusterResponse) GetJSON200() *NodeCluster {
+func (r GetResourceTypePerformanceDictionaryResponse) GetJSON200() *externalRef0.PerformanceDictionary {
 	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r GetNodeClusterResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON400() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetNodeClusterResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON401() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r GetNodeClusterResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON403() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON403
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetNodeClusterResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON404() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetNodeClusterResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON500() *externalRef0.ProblemDetails {
 	return r.ApplicationProblemJSON500
 }
 
+// GetApplicationProblemJSON501 returns the response for an HTTP 501 `application/problem+json` response
+func (r GetResourceTypePerformanceDictionaryResponse) GetApplicationProblemJSON501() *externalRef0.ProblemDetails {
+	return r.ApplicationProblemJSON501
+}
+
 // GetBody returns the raw response body bytes
-func (r GetNodeClusterResponse) GetBody() []byte {
+func (r GetResourceTypePerformanceDictionaryResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r GetNodeClusterResponse) Status() string {
+func (r GetResourceTypePerformanceDictionaryResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -3758,7 +5092,7 @@ func (r GetNodeClusterResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r GetNodeClusterResponse) StatusCode() int {
+func (r GetResourceTypePerformanceDictionaryResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3766,7 +5100,7 @@ func (r GetNodeClusterResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetNodeClusterResponse) ContentType() string {
+func (r GetResourceTypePerformanceDictionaryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4055,7 +5389,7 @@ func (r GetSubscriptionResponse) ContentType() string {
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/api_versions (the `GetAllVersions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/api_versions (the `GetAllVersions` operationId).
 func (c *ClientWithResponses) GetAllVersionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAllVersionsResponse, error) {
 	rsp, err := c.GetAllVersions(ctx, reqEditors...)
 	if err != nil {
@@ -4064,13 +5398,28 @@ func (c *ClientWithResponses) GetAllVersionsWithResponse(ctx context.Context, re
 	return ParseGetAllVersionsResponse(rsp)
 }
 
+// GetCloudInfoWithResponse Get O-Cloud info
+//
+// Returns the details of the O-Cloud instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2 (the `GetCloudInfo` operationId).
+func (c *ClientWithResponses) GetCloudInfoWithResponse(ctx context.Context, params *GetCloudInfoParams, reqEditors ...RequestEditorFn) (*GetCloudInfoResponse, error) {
+	rsp, err := c.GetCloudInfo(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCloudInfoResponse(rsp)
+}
+
 // GetAlarmDictionariesWithResponse Get alarm dictionaries
 //
 // Returns the list of alarm dictionaries.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries (the `GetAlarmDictionaries` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries (the `GetAlarmDictionaries` operationId).
 func (c *ClientWithResponses) GetAlarmDictionariesWithResponse(ctx context.Context, params *GetAlarmDictionariesParams, reqEditors ...RequestEditorFn) (*GetAlarmDictionariesResponse, error) {
 	rsp, err := c.GetAlarmDictionaries(ctx, params, reqEditors...)
 	if err != nil {
@@ -4085,7 +5434,7 @@ func (c *ClientWithResponses) GetAlarmDictionariesWithResponse(ctx context.Conte
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/alarmDictionaries/{alarmDictionaryId} (the `GetAlarmDictionary` operationId).
 func (c *ClientWithResponses) GetAlarmDictionaryWithResponse(ctx context.Context, alarmDictionaryId externalRef0.AlarmDictionaryId, reqEditors ...RequestEditorFn) (*GetAlarmDictionaryResponse, error) {
 	rsp, err := c.GetAlarmDictionary(ctx, alarmDictionaryId, reqEditors...)
 	if err != nil {
@@ -4100,7 +5449,7 @@ func (c *ClientWithResponses) GetAlarmDictionaryWithResponse(ctx context.Context
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/api_versions (the `GetMinorVersions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/api_versions (the `GetMinorVersions` operationId).
 func (c *ClientWithResponses) GetMinorVersionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMinorVersionsResponse, error) {
 	rsp, err := c.GetMinorVersions(ctx, reqEditors...)
 	if err != nil {
@@ -4109,178 +5458,249 @@ func (c *ClientWithResponses) GetMinorVersionsWithResponse(ctx context.Context, 
 	return ParseGetMinorVersionsResponse(rsp)
 }
 
-// GetClusterResourceGroupsWithResponse Get cluster resource groups
+// GetDeploymentManagersWithResponse Get deployment managers
 //
-// Returns the list of cluster resource groups.
+// Returns the list of deployment managers.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups (the `GetClusterResourceGroups` operationId).
-func (c *ClientWithResponses) GetClusterResourceGroupsWithResponse(ctx context.Context, params *GetClusterResourceGroupsParams, reqEditors ...RequestEditorFn) (*GetClusterResourceGroupsResponse, error) {
-	rsp, err := c.GetClusterResourceGroups(ctx, params, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers (the `GetDeploymentManagers` operationId).
+func (c *ClientWithResponses) GetDeploymentManagersWithResponse(ctx context.Context, params *GetDeploymentManagersParams, reqEditors ...RequestEditorFn) (*GetDeploymentManagersResponse, error) {
+	rsp, err := c.GetDeploymentManagers(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourceGroupsResponse(rsp)
+	return ParseGetDeploymentManagersResponse(rsp)
 }
 
-// GetClusterResourceGroupWithResponse Get a cluster resource group
+// GetDeploymentManagerWithResponse Get deployment manager
 //
-// Returns the details of a cluster resource group.
+// Returns the details of a deployment manager.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceGroups/{clusterResourceGroupId} (the `GetClusterResourceGroup` operationId).
-func (c *ClientWithResponses) GetClusterResourceGroupWithResponse(ctx context.Context, clusterResourceGroupId ClusterResourceGroupId, reqEditors ...RequestEditorFn) (*GetClusterResourceGroupResponse, error) {
-	rsp, err := c.GetClusterResourceGroup(ctx, clusterResourceGroupId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/deploymentManagers/{deploymentManagerId} (the `GetDeploymentManager` operationId).
+func (c *ClientWithResponses) GetDeploymentManagerWithResponse(ctx context.Context, deploymentManagerId DeploymentManagerId, reqEditors ...RequestEditorFn) (*GetDeploymentManagerResponse, error) {
+	rsp, err := c.GetDeploymentManager(ctx, deploymentManagerId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourceGroupResponse(rsp)
+	return ParseGetDeploymentManagerResponse(rsp)
 }
 
-// GetClusterResourceTypesWithResponse Get cluster resource types
+// GetInternalResourceByIdWithResponse Get a resource by ID
 //
-// Returns the list of cluster resource types.
+// Internal endpoint to get a resource directly by ID without needing to know the resource pool.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes (the `GetClusterResourceTypes` operationId).
-func (c *ClientWithResponses) GetClusterResourceTypesWithResponse(ctx context.Context, params *GetClusterResourceTypesParams, reqEditors ...RequestEditorFn) (*GetClusterResourceTypesResponse, error) {
-	rsp, err := c.GetClusterResourceTypes(ctx, params, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/internal/resources/{resourceId} (the `GetInternalResourceById` operationId).
+func (c *ClientWithResponses) GetInternalResourceByIdWithResponse(ctx context.Context, resourceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInternalResourceByIdResponse, error) {
+	rsp, err := c.GetInternalResourceById(ctx, resourceId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourceTypesResponse(rsp)
+	return ParseGetInternalResourceByIdResponse(rsp)
 }
 
-// GetClusterResourceTypeWithResponse Get a node cluster type
+// GetLocationsWithResponse Get locations
 //
-// Returns the details of a node cluster type.
+// Returns the list of locations where O-Cloud Sites can be available.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResourceTypes/{clusterResourceTypeId} (the `GetClusterResourceType` operationId).
-func (c *ClientWithResponses) GetClusterResourceTypeWithResponse(ctx context.Context, clusterResourceTypeId ClusterResourceTypeId, reqEditors ...RequestEditorFn) (*GetClusterResourceTypeResponse, error) {
-	rsp, err := c.GetClusterResourceType(ctx, clusterResourceTypeId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/locations (the `GetLocations` operationId).
+func (c *ClientWithResponses) GetLocationsWithResponse(ctx context.Context, params *GetLocationsParams, reqEditors ...RequestEditorFn) (*GetLocationsResponse, error) {
+	rsp, err := c.GetLocations(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourceTypeResponse(rsp)
+	return ParseGetLocationsResponse(rsp)
 }
 
-// GetClusterResourcesWithResponse Get cluster resources
+// GetLocationWithResponse Get a location
 //
-// Returns the list of cluster resources.
+// Returns the details of a location.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources (the `GetClusterResources` operationId).
-func (c *ClientWithResponses) GetClusterResourcesWithResponse(ctx context.Context, params *GetClusterResourcesParams, reqEditors ...RequestEditorFn) (*GetClusterResourcesResponse, error) {
-	rsp, err := c.GetClusterResources(ctx, params, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/locations/{globalLocationId} (the `GetLocation` operationId).
+func (c *ClientWithResponses) GetLocationWithResponse(ctx context.Context, globalLocationId GlobalLocationId, reqEditors ...RequestEditorFn) (*GetLocationResponse, error) {
+	rsp, err := c.GetLocation(ctx, globalLocationId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourcesResponse(rsp)
+	return ParseGetLocationResponse(rsp)
 }
 
-// GetClusterResourceWithResponse Get a cluster resource
+// GetOCloudSitesWithResponse Get O-Cloud sites
 //
-// Returns the details of a cluster resource.
+// Returns the list of O-Cloud sites.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/clusterResources/{clusterResourceId} (the `GetClusterResource` operationId).
-func (c *ClientWithResponses) GetClusterResourceWithResponse(ctx context.Context, clusterResourceId ClusterResourceId, reqEditors ...RequestEditorFn) (*GetClusterResourceResponse, error) {
-	rsp, err := c.GetClusterResource(ctx, clusterResourceId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites (the `GetOCloudSites` operationId).
+func (c *ClientWithResponses) GetOCloudSitesWithResponse(ctx context.Context, params *GetOCloudSitesParams, reqEditors ...RequestEditorFn) (*GetOCloudSitesResponse, error) {
+	rsp, err := c.GetOCloudSites(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetClusterResourceResponse(rsp)
+	return ParseGetOCloudSitesResponse(rsp)
 }
 
-// GetNodeClusterTypesWithResponse Get node cluster types
+// GetOCloudSiteWithResponse Get an O-Cloud site
 //
-// Returns the list of node cluster types.
+// Returns the details of an O-Cloud site.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes (the `GetNodeClusterTypes` operationId).
-func (c *ClientWithResponses) GetNodeClusterTypesWithResponse(ctx context.Context, params *GetNodeClusterTypesParams, reqEditors ...RequestEditorFn) (*GetNodeClusterTypesResponse, error) {
-	rsp, err := c.GetNodeClusterTypes(ctx, params, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/oCloudSites/{oCloudSiteId} (the `GetOCloudSite` operationId).
+func (c *ClientWithResponses) GetOCloudSiteWithResponse(ctx context.Context, oCloudSiteId OCloudSiteId, reqEditors ...RequestEditorFn) (*GetOCloudSiteResponse, error) {
+	rsp, err := c.GetOCloudSite(ctx, oCloudSiteId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetNodeClusterTypesResponse(rsp)
+	return ParseGetOCloudSiteResponse(rsp)
 }
 
-// GetNodeClusterTypeWithResponse Get a node cluster type
-//
-// Returns the details of a node cluster type.
+// GetPerformanceDictionaryWithResponse Read the performance dictionary for this dictionary ID
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId} (the `GetNodeClusterType` operationId).
-func (c *ClientWithResponses) GetNodeClusterTypeWithResponse(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*GetNodeClusterTypeResponse, error) {
-	rsp, err := c.GetNodeClusterType(ctx, nodeClusterTypeId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/performanceDictionaries/{performanceDictionaryId} (the `GetPerformanceDictionary` operationId).
+func (c *ClientWithResponses) GetPerformanceDictionaryWithResponse(ctx context.Context, performanceDictionaryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPerformanceDictionaryResponse, error) {
+	rsp, err := c.GetPerformanceDictionary(ctx, performanceDictionaryId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetNodeClusterTypeResponse(rsp)
+	return ParseGetPerformanceDictionaryResponse(rsp)
 }
 
-// GetNodeClusterTypeAlarmDictionaryWithResponse Get an alarm dictionary for a node cluster type
+// GetResourcePoolsWithResponse Get resource pools
 //
-// Returns the alarm dictionary for a node cluster type.
+// Returns the list of resource pools.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary (the `GetNodeClusterTypeAlarmDictionary` operationId).
-func (c *ClientWithResponses) GetNodeClusterTypeAlarmDictionaryWithResponse(ctx context.Context, nodeClusterTypeId NodeClusterTypeId, reqEditors ...RequestEditorFn) (*GetNodeClusterTypeAlarmDictionaryResponse, error) {
-	rsp, err := c.GetNodeClusterTypeAlarmDictionary(ctx, nodeClusterTypeId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools (the `GetResourcePools` operationId).
+func (c *ClientWithResponses) GetResourcePoolsWithResponse(ctx context.Context, params *GetResourcePoolsParams, reqEditors ...RequestEditorFn) (*GetResourcePoolsResponse, error) {
+	rsp, err := c.GetResourcePools(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetNodeClusterTypeAlarmDictionaryResponse(rsp)
+	return ParseGetResourcePoolsResponse(rsp)
 }
 
-// GetNodeClustersWithResponse Get node clusters
+// GetResourcePoolWithResponse Get a resource pool
 //
-// Returns the list of node clusters.
+// Returns the details of a resource pool.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters (the `GetNodeClusters` operationId).
-func (c *ClientWithResponses) GetNodeClustersWithResponse(ctx context.Context, params *GetNodeClustersParams, reqEditors ...RequestEditorFn) (*GetNodeClustersResponse, error) {
-	rsp, err := c.GetNodeClusters(ctx, params, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId} (the `GetResourcePool` operationId).
+func (c *ClientWithResponses) GetResourcePoolWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, reqEditors ...RequestEditorFn) (*GetResourcePoolResponse, error) {
+	rsp, err := c.GetResourcePool(ctx, resourcePoolId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetNodeClustersResponse(rsp)
+	return ParseGetResourcePoolResponse(rsp)
 }
 
-// GetNodeClusterWithResponse Get a node cluster
+// GetResourcesWithResponse Get resources in a resource pool
 //
-// Returns the details of a node cluster.
+// Returns the details of resources in a resource pool.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/nodeClusters/{nodeClusterId} (the `GetNodeCluster` operationId).
-func (c *ClientWithResponses) GetNodeClusterWithResponse(ctx context.Context, nodeClusterId NodeClusterId, reqEditors ...RequestEditorFn) (*GetNodeClusterResponse, error) {
-	rsp, err := c.GetNodeCluster(ctx, nodeClusterId, reqEditors...)
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources (the `GetResources` operationId).
+func (c *ClientWithResponses) GetResourcesWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, params *GetResourcesParams, reqEditors ...RequestEditorFn) (*GetResourcesResponse, error) {
+	rsp, err := c.GetResources(ctx, resourcePoolId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetNodeClusterResponse(rsp)
+	return ParseGetResourcesResponse(rsp)
+}
+
+// GetResourceWithResponse Get a resource in a resource pool
+//
+// Returns the details of a resource in a resource pool.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourcePools/{resourcePoolId}/resources/{resourceId} (the `GetResource` operationId).
+func (c *ClientWithResponses) GetResourceWithResponse(ctx context.Context, resourcePoolId ResourcePoolId, resourceId ResourceId, reqEditors ...RequestEditorFn) (*GetResourceResponse, error) {
+	rsp, err := c.GetResource(ctx, resourcePoolId, resourceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetResourceResponse(rsp)
+}
+
+// GetResourceTypesWithResponse Get resource types
+//
+// Returns the list of resource types.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes (the `GetResourceTypes` operationId).
+func (c *ClientWithResponses) GetResourceTypesWithResponse(ctx context.Context, params *GetResourceTypesParams, reqEditors ...RequestEditorFn) (*GetResourceTypesResponse, error) {
+	rsp, err := c.GetResourceTypes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetResourceTypesResponse(rsp)
+}
+
+// GetResourceTypeWithResponse Get a resource type
+//
+// Returns the details of a resource type.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId} (the `GetResourceType` operationId).
+func (c *ClientWithResponses) GetResourceTypeWithResponse(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*GetResourceTypeResponse, error) {
+	rsp, err := c.GetResourceType(ctx, resourceTypeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetResourceTypeResponse(rsp)
+}
+
+// GetResourceTypeAlarmDictionaryWithResponse Get an alarm dictionary for a resource type
+//
+// Returns the alarm dictionary for a resource type.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/alarmDictionary (the `GetResourceTypeAlarmDictionary` operationId).
+func (c *ClientWithResponses) GetResourceTypeAlarmDictionaryWithResponse(ctx context.Context, resourceTypeId ResourceTypeId, reqEditors ...RequestEditorFn) (*GetResourceTypeAlarmDictionaryResponse, error) {
+	rsp, err := c.GetResourceTypeAlarmDictionary(ctx, resourceTypeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetResourceTypeAlarmDictionaryResponse(rsp)
+}
+
+// GetResourceTypePerformanceDictionaryWithResponse Read the performance dictionary for this resourceType
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/performanceDictionary (the `GetResourceTypePerformanceDictionary` operationId).
+func (c *ClientWithResponses) GetResourceTypePerformanceDictionaryWithResponse(ctx context.Context, resourceTypeId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetResourceTypePerformanceDictionaryResponse, error) {
+	rsp, err := c.GetResourceTypePerformanceDictionary(ctx, resourceTypeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetResourceTypePerformanceDictionaryResponse(rsp)
 }
 
 // GetSubscriptionsWithResponse Get subscriptions
 //
-// Returns the list of cluster subscriptions.
+// Returns the list of inventory subscriptions.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions (the `GetSubscriptions` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions (the `GetSubscriptions` operationId).
 func (c *ClientWithResponses) GetSubscriptionsWithResponse(ctx context.Context, params *GetSubscriptionsParams, reqEditors ...RequestEditorFn) (*GetSubscriptionsResponse, error) {
 	rsp, err := c.GetSubscriptions(ctx, params, reqEditors...)
 	if err != nil {
@@ -4291,11 +5711,11 @@ func (c *ClientWithResponses) GetSubscriptionsWithResponse(ctx context.Context, 
 
 // CreateSubscriptionWithBodyWithResponse Create subscriptions
 //
-// Creates an cluster subscription.
+// Creates an inventory subscriptions.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 func (c *ClientWithResponses) CreateSubscriptionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSubscriptionResponse, error) {
 	rsp, err := c.CreateSubscriptionWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -4306,11 +5726,11 @@ func (c *ClientWithResponses) CreateSubscriptionWithBodyWithResponse(ctx context
 
 // CreateSubscriptionWithResponse Create subscriptions
 //
-// Creates an cluster subscription.
+// Creates an inventory subscriptions.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /O2ims_infrastructureCluster/v1/subscriptions (the `CreateSubscription` operationId).
+// Corresponds with POST /O2ims_infrastructureInventory/v2/subscriptions (the `CreateSubscription` operationId).
 func (c *ClientWithResponses) CreateSubscriptionWithResponse(ctx context.Context, body CreateSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSubscriptionResponse, error) {
 	rsp, err := c.CreateSubscription(ctx, body, reqEditors...)
 	if err != nil {
@@ -4325,7 +5745,7 @@ func (c *ClientWithResponses) CreateSubscriptionWithResponse(ctx context.Context
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with DELETE /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
+// Corresponds with DELETE /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `DeleteSubscription` operationId).
 func (c *ClientWithResponses) DeleteSubscriptionWithResponse(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*DeleteSubscriptionResponse, error) {
 	rsp, err := c.DeleteSubscription(ctx, subscriptionId, reqEditors...)
 	if err != nil {
@@ -4340,7 +5760,7 @@ func (c *ClientWithResponses) DeleteSubscriptionWithResponse(ctx context.Context
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /O2ims_infrastructureCluster/v1/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
+// Corresponds with GET /O2ims_infrastructureInventory/v2/subscriptions/{subscriptionId} (the `GetSubscription` operationId).
 func (c *ClientWithResponses) GetSubscriptionWithResponse(ctx context.Context, subscriptionId SubscriptionId, reqEditors ...RequestEditorFn) (*GetSubscriptionResponse, error) {
 	rsp, err := c.GetSubscription(ctx, subscriptionId, reqEditors...)
 	if err != nil {
@@ -4365,6 +5785,60 @@ func ParseGetAllVersionsResponse(rsp *http.Response) (*GetAllVersionsResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest externalRef0.APIVersions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCloudInfoResponse parses an HTTP response from a GetCloudInfoWithResponse call
+func ParseGetCloudInfoResponse(rsp *http.Response) (*GetCloudInfoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCloudInfoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OCloudInfo
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4572,22 +6046,22 @@ func ParseGetMinorVersionsResponse(rsp *http.Response) (*GetMinorVersionsRespons
 	return response, nil
 }
 
-// ParseGetClusterResourceGroupsResponse parses an HTTP response from a GetClusterResourceGroupsWithResponse call
-func ParseGetClusterResourceGroupsResponse(rsp *http.Response) (*GetClusterResourceGroupsResponse, error) {
+// ParseGetDeploymentManagersResponse parses an HTTP response from a GetDeploymentManagersWithResponse call
+func ParseGetDeploymentManagersResponse(rsp *http.Response) (*GetDeploymentManagersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetClusterResourceGroupsResponse{
+	response := &GetDeploymentManagersResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []ClusterResourceGroup
+		var dest []DeploymentManager
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4626,137 +6100,22 @@ func ParseGetClusterResourceGroupsResponse(rsp *http.Response) (*GetClusterResou
 	return response, nil
 }
 
-// ParseGetClusterResourceGroupResponse parses an HTTP response from a GetClusterResourceGroupWithResponse call
-func ParseGetClusterResourceGroupResponse(rsp *http.Response) (*GetClusterResourceGroupResponse, error) {
+// ParseGetDeploymentManagerResponse parses an HTTP response from a GetDeploymentManagerWithResponse call
+func ParseGetDeploymentManagerResponse(rsp *http.Response) (*GetDeploymentManagerResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetClusterResourceGroupResponse{
+	response := &GetDeploymentManagerResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ClusterResourceGroup
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetClusterResourceTypesResponse parses an HTTP response from a GetClusterResourceTypesWithResponse call
-func ParseGetClusterResourceTypesResponse(rsp *http.Response) (*GetClusterResourceTypesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetClusterResourceTypesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []ClusterResourceType
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetClusterResourceTypeResponse parses an HTTP response from a GetClusterResourceTypeWithResponse call
-func ParseGetClusterResourceTypeResponse(rsp *http.Response) (*GetClusterResourceTypeResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetClusterResourceTypeResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ClusterResourceType
+		var dest DeploymentManager
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4802,22 +6161,62 @@ func ParseGetClusterResourceTypeResponse(rsp *http.Response) (*GetClusterResourc
 	return response, nil
 }
 
-// ParseGetClusterResourcesResponse parses an HTTP response from a GetClusterResourcesWithResponse call
-func ParseGetClusterResourcesResponse(rsp *http.Response) (*GetClusterResourcesResponse, error) {
+// ParseGetInternalResourceByIdResponse parses an HTTP response from a GetInternalResourceByIdWithResponse call
+func ParseGetInternalResourceByIdResponse(rsp *http.Response) (*GetInternalResourceByIdResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetClusterResourcesResponse{
+	response := &GetInternalResourceByIdResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []ClusterResource
+		var dest Resource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLocationsResponse parses an HTTP response from a GetLocationsWithResponse call
+func ParseGetLocationsResponse(rsp *http.Response) (*GetLocationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLocationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []LocationInfo
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4856,22 +6255,22 @@ func ParseGetClusterResourcesResponse(rsp *http.Response) (*GetClusterResourcesR
 	return response, nil
 }
 
-// ParseGetClusterResourceResponse parses an HTTP response from a GetClusterResourceWithResponse call
-func ParseGetClusterResourceResponse(rsp *http.Response) (*GetClusterResourceResponse, error) {
+// ParseGetLocationResponse parses an HTTP response from a GetLocationWithResponse call
+func ParseGetLocationResponse(rsp *http.Response) (*GetLocationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetClusterResourceResponse{
+	response := &GetLocationResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ClusterResource
+		var dest LocationInfo
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4917,22 +6316,22 @@ func ParseGetClusterResourceResponse(rsp *http.Response) (*GetClusterResourceRes
 	return response, nil
 }
 
-// ParseGetNodeClusterTypesResponse parses an HTTP response from a GetNodeClusterTypesWithResponse call
-func ParseGetNodeClusterTypesResponse(rsp *http.Response) (*GetNodeClusterTypesResponse, error) {
+// ParseGetOCloudSitesResponse parses an HTTP response from a GetOCloudSitesWithResponse call
+func ParseGetOCloudSitesResponse(rsp *http.Response) (*GetOCloudSitesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetNodeClusterTypesResponse{
+	response := &GetOCloudSitesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []NodeClusterType
+		var dest []OCloudSiteInfo
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -4971,22 +6370,22 @@ func ParseGetNodeClusterTypesResponse(rsp *http.Response) (*GetNodeClusterTypesR
 	return response, nil
 }
 
-// ParseGetNodeClusterTypeResponse parses an HTTP response from a GetNodeClusterTypeWithResponse call
-func ParseGetNodeClusterTypeResponse(rsp *http.Response) (*GetNodeClusterTypeResponse, error) {
+// ParseGetOCloudSiteResponse parses an HTTP response from a GetOCloudSiteWithResponse call
+func ParseGetOCloudSiteResponse(rsp *http.Response) (*GetOCloudSiteResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetNodeClusterTypeResponse{
+	response := &GetOCloudSiteResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest NodeClusterType
+		var dest OCloudSiteInfo
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -5032,15 +6431,435 @@ func ParseGetNodeClusterTypeResponse(rsp *http.Response) (*GetNodeClusterTypeRes
 	return response, nil
 }
 
-// ParseGetNodeClusterTypeAlarmDictionaryResponse parses an HTTP response from a GetNodeClusterTypeAlarmDictionaryWithResponse call
-func ParseGetNodeClusterTypeAlarmDictionaryResponse(rsp *http.Response) (*GetNodeClusterTypeAlarmDictionaryResponse, error) {
+// ParseGetPerformanceDictionaryResponse parses an HTTP response from a GetPerformanceDictionaryWithResponse call
+func ParseGetPerformanceDictionaryResponse(rsp *http.Response) (*GetPerformanceDictionaryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetNodeClusterTypeAlarmDictionaryResponse{
+	response := &GetPerformanceDictionaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest externalRef0.PerformanceDictionary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourcePoolsResponse parses an HTTP response from a GetResourcePoolsWithResponse call
+func ParseGetResourcePoolsResponse(rsp *http.Response) (*GetResourcePoolsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourcePoolsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ResourcePool
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourcePoolResponse parses an HTTP response from a GetResourcePoolWithResponse call
+func ParseGetResourcePoolResponse(rsp *http.Response) (*GetResourcePoolResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourcePoolResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResourcePool
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourcesResponse parses an HTTP response from a GetResourcesWithResponse call
+func ParseGetResourcesResponse(rsp *http.Response) (*GetResourcesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourcesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Resource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourceResponse parses an HTTP response from a GetResourceWithResponse call
+func ParseGetResourceResponse(rsp *http.Response) (*GetResourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Resource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourceTypesResponse parses an HTTP response from a GetResourceTypesWithResponse call
+func ParseGetResourceTypesResponse(rsp *http.Response) (*GetResourceTypesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourceTypesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ResourceType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourceTypeResponse parses an HTTP response from a GetResourceTypeWithResponse call
+func ParseGetResourceTypeResponse(rsp *http.Response) (*GetResourceTypeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourceTypeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResourceType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetResourceTypeAlarmDictionaryResponse parses an HTTP response from a GetResourceTypeAlarmDictionaryWithResponse call
+func ParseGetResourceTypeAlarmDictionaryResponse(rsp *http.Response) (*GetResourceTypeAlarmDictionaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetResourceTypeAlarmDictionaryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -5093,76 +6912,22 @@ func ParseGetNodeClusterTypeAlarmDictionaryResponse(rsp *http.Response) (*GetNod
 	return response, nil
 }
 
-// ParseGetNodeClustersResponse parses an HTTP response from a GetNodeClustersWithResponse call
-func ParseGetNodeClustersResponse(rsp *http.Response) (*GetNodeClustersResponse, error) {
+// ParseGetResourceTypePerformanceDictionaryResponse parses an HTTP response from a GetResourceTypePerformanceDictionaryWithResponse call
+func ParseGetResourceTypePerformanceDictionaryResponse(rsp *http.Response) (*GetResourceTypePerformanceDictionaryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetNodeClustersResponse{
+	response := &GetResourceTypePerformanceDictionaryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []NodeCluster
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest externalRef0.ProblemDetails
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetNodeClusterResponse parses an HTTP response from a GetNodeClusterWithResponse call
-func ParseGetNodeClusterResponse(rsp *http.Response) (*GetNodeClusterResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetNodeClusterResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest NodeCluster
+		var dest externalRef0.PerformanceDictionary
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -5202,6 +6967,13 @@ func ParseGetNodeClusterResponse(rsp *http.Response) (*GetNodeClusterResponse, e
 			return nil, err
 		}
 		response.ApplicationProblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest externalRef0.ProblemDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON501 = &dest
 
 	}
 
@@ -5432,104 +7204,151 @@ func ParseGetSubscriptionResponse(rsp *http.Response) (*GetSubscriptionResponse,
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

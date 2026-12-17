@@ -34,6 +34,8 @@ servers:
 - url: http://localhost:8000
 
 tags:
+- name: performanceDictionaries
+  description: Measurement definitions available for an inventory type.
 - name: deploymentManagers
   description: |
     Information about deployment managers.
@@ -71,6 +73,130 @@ security:
   - role:o2ims-admin
 
 paths:
+  /O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/performanceDictionary:
+    get:
+      operationId: getResourceTypePerformanceDictionary
+      summary: Read the performance dictionary for this resourceType
+      tags:
+      - performanceDictionaries
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - name: resourceTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Advertised measurement definitions for the owning type.
+          content:
+            application/json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/PerformanceDictionary"
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '401':
+          description: Unauthorized.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '404':
+          description: Dictionary not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '500':
+          description: Internal server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '501':
+          description: Catalog discovery is not yet implemented.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
+  /O2ims_infrastructureInventory/v2/performanceDictionaries/{performanceDictionaryId}:
+    get:
+      operationId: getPerformanceDictionary
+      summary: Read the performance dictionary for this dictionary ID
+      tags:
+      - performanceDictionaries
+      security:
+      - oauth2:
+        - role:o2ims-admin
+      - oauth2:
+        - role:o2ims-reader
+      parameters:
+      - name: performanceDictionaryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Advertised measurement definitions for the owning type.
+          content:
+            application/json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/PerformanceDictionary"
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '401':
+          description: Unauthorized.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '404':
+          description: Dictionary not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '500':
+          description: Internal server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+        '501':
+          description: Catalog discovery is not yet implemented.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
+
   /O2ims_infrastructureInventory/api_versions:
     get:
       operationId: getAllVersions
@@ -1439,6 +1565,11 @@ components:
         Information about a resource type.
       type: object
       properties:
+        performanceDictionaryId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Stable identifier of the associated performance dictionary when available.
         resourceTypeId:
           type: string
           format: uuid

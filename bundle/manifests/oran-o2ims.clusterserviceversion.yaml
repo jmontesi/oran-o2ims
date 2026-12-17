@@ -1685,6 +1685,8 @@ spec:
     # O-Cloud Manager operator
     The O-Cloud Manager operator provides an implementation of the O-RAN O2 IMS API on top of OpenShift and ACM.
 
+    The Inventory controller deploys the O2 IMS performance service and exposes its v2 version discovery endpoint.
+
     ## Where to find more information
     You can find additional guidance in the [oran-o2ims repository](https://github.com/openshift-kni/oran-o2ims).
   displayName: O-Cloud Manager Operator
@@ -2357,6 +2359,45 @@ spec:
           verbs:
           - create
         serviceAccountName: oran-o2ims-hardwaremanager-server
+      - rules:
+        - apiGroups:
+          - observability.open-cluster-management.io
+          resources:
+          - multiclusterobservabilities
+          verbs:
+          - get
+        - apiGroups:
+          - ""
+          resourceNames:
+          - observability-metrics-allowlist
+          - observability-metrics-custom-allowlist
+          resources:
+          - configmaps
+          verbs:
+          - get
+          - list
+          - watch
+        - apiGroups:
+          - ""
+          resourceNames:
+          - observability-thanos-query
+          resources:
+          - services
+          verbs:
+          - get
+        - apiGroups:
+          - authentication.k8s.io
+          resources:
+          - tokenreviews
+          verbs:
+          - create
+        - apiGroups:
+          - authorization.k8s.io
+          resources:
+          - subjectaccessreviews
+          verbs:
+          - create
+        serviceAccountName: oran-o2ims-performance-server
       - rules:
         - apiGroups:
           - clcm.openshift.io
