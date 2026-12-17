@@ -10,8 +10,11 @@ The Inventory controller runs `performance-server migrate` in the init container
 and `performance-server serve` in the application container. The HTTPS listener
 serves `/healthz` and O2 version discovery at
 `/O2ims_infrastructurePerformance/api_versions` and
-`/O2ims_infrastructurePerformance/v2/api_versions`. The remaining operations
-validate requests and return HTTP 501 pending their implementation.
+`/O2ims_infrastructurePerformance/v2/api_versions`. GET, PUT and PATCH on
+`/O2ims_infrastructurePerformance/v2/performanceServiceConfiguration` read
+and update the singleton PostgreSQL configuration. Each returns an ETag.
+Send it in `If-Match` to make a write conditional. A stale tag returns 412.
+Job and subscription operations validate requests and return HTTP 501.
 
 ## Workstreams
 

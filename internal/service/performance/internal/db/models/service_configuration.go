@@ -7,13 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 package models
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
-
 	"github.com/oapi-codegen/nullable"
 
 	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
+	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig"
 )
 
 // PerformanceServiceConfiguration holds the settings shared by all performance jobs.
@@ -28,17 +26,8 @@ func (PerformanceServiceConfiguration) TableName() string  { return "performance
 func (PerformanceServiceConfiguration) PrimaryKey() string { return "id" }
 func (PerformanceServiceConfiguration) OnConflict() string { return "" }
 
-// Extensions preserves JSON numbers when reading settings for a later merge patch.
-type Extensions map[string]any
-
-func (e *Extensions) UnmarshalJSON(data []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode((*map[string]any)(e)); err != nil {
-		return fmt.Errorf("decode performance configuration extensions: %w", err)
-	}
-	return nil
-}
+// Extensions is the lossless JSON object used for configuration in the API and database.
+type Extensions = serviceconfig.Extensions
 
 // PerformanceServiceConfigurationPatch holds the fields supplied by a merge-patch request.
 // Omitted extensions are preserved, null removes the map, and an object merges its keys.
@@ -55,4 +44,30 @@ func (patch PerformanceServiceConfigurationPatch) ApplyTo(config *PerformanceSer
 	if patch.Extensions.IsSpecified() {
 		config.Extensions = svcutils.MergePatchMap(config.Extensions, patch.Extensions.GetOrEmpty())
 	}
+}
+
+// ToAPI returns the public configuration, preserving an explicitly empty extensions object.
+func (config *PerformanceServiceConfiguration) ToAPI() pm.PerformanceServiceConfiguration {
+	body := pm.PerformanceServiceConfiguration{
+		RetentionPeriod: int32(config.RetentionPeriod), //nolint:gosec // PostgreSQL INTEGER is int32.
+	}
+	if config.Extensions != nil {
+		body.Extensions = &config.Extensions
+	}
+	return body
+}
+
+// ConfigurationPatchFromAPI preserves absent fields and explicit nulls for the atomic update.
+func ConfigurationPatchFromAPI(body pm.PerformanceServiceConfigurationPatch) PerformanceServiceConfigurationPatch {
+	var patch PerformanceServiceConfigurationPatch
+	if days := body.RetentionPeriod; days != nil {
+		patch.RetentionPeriod = new(int(*days))
+	}
+	switch {
+	case body.Extensions.IsNull():
+		patch.Extensions.SetNull()
+	case body.Extensions.IsSpecified():
+		patch.Extensions.Set(body.Extensions.GetOrEmpty())
+	}
+	return patch
 }

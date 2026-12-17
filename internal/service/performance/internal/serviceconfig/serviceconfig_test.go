@@ -7,15 +7,28 @@ SPDX-License-Identifier: Apache-2.0
 package serviceconfig
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	. "github.com/onsi/gomega"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 )
+
+func TestExtensionsUnmarshalJSON(t *testing.T) {
+	g := NewWithT(t)
+	var extensions Extensions
+	err := json.Unmarshal([]byte(`{"id":9007199254740993}`), &extensions)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(extensions["id"]).To(Equal(json.Number("9007199254740993")))
+
+	err = json.Unmarshal([]byte(`[]`), &extensions)
+	g.Expect(err).To(HaveOccurred())
+}
 
 func TestCollectionInterval(t *testing.T) {
 	for _, tc := range []struct {

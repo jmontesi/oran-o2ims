@@ -365,8 +365,6 @@ paths:
           $ref: "#/components/responses/Error403"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     put:
       operationId: putServiceConfiguration
       summary: Replace the service configuration
@@ -405,8 +403,6 @@ paths:
           $ref: "#/components/responses/Error412"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     patch:
       operationId: patchServiceConfiguration
       summary: Update service configuration fields
@@ -445,8 +441,6 @@ paths:
           $ref: "#/components/responses/Error412"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/performanceSubscriptions:
     get:
@@ -947,6 +941,9 @@ components:
           description: Configured retention in days. Reportable history also depends on ACM Thanos retention.
         extensions:
           type: object
+          x-go-type: serviceconfig.Extensions
+          x-go-type-import:
+            path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig
           additionalProperties: true
 
     PerformanceServiceConfigurationPatch:
@@ -959,6 +956,9 @@ components:
           description: Configured retention in days. Reportable history also depends on ACM Thanos retention.
         extensions:
           type: object
+          x-go-type: serviceconfig.Extensions
+          x-go-type-import:
+            path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig
           additionalProperties: true
           nullable: true
       additionalProperties: false

@@ -226,6 +226,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 			t.Fatalf("found %d orphaned records", remaining)
 		}
 	})
+	t.Run("configuration HTTP round trip", func(t *testing.T) {
+		testConfigurationHTTP(t, repository)
+	})
 	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)

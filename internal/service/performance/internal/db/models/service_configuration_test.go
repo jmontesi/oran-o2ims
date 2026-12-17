@@ -7,24 +7,36 @@ SPDX-License-Identifier: Apache-2.0
 package models_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
 	. "github.com/onsi/gomega"
 
+	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
-func TestExtensionsUnmarshalJSON(t *testing.T) {
+func TestConfigurationWireRoundTrip(t *testing.T) {
 	g := NewWithT(t)
-	var extensions models.Extensions
-	err := json.Unmarshal([]byte(`{"id":9007199254740993}`), &extensions)
-	g.Expect(err).ToNot(HaveOccurred())
-	g.Expect(extensions["id"]).To(Equal(json.Number("9007199254740993")))
+	config := models.PerformanceServiceConfiguration{RetentionPeriod: 7}
+	g.Expect(config.ToAPI().Extensions).To(BeNil())
+	patch := models.ConfigurationPatchFromAPI(pm.PerformanceServiceConfigurationPatch{
+		Extensions:      nullable.NewNullableWithValue(models.Extensions{}),
+		RetentionPeriod: new(int32(14)),
+	})
+	patch.ApplyTo(&config)
+	g.Expect(config.ToAPI().Extensions).To(HaveValue(Equal(models.Extensions{})))
+	g.Expect(config.ToAPI().RetentionPeriod).To(Equal(int32(14)))
 
-	err = json.Unmarshal([]byte(`[]`), &extensions)
-	g.Expect(err).To(HaveOccurred())
+	patch = models.ConfigurationPatchFromAPI(pm.PerformanceServiceConfigurationPatch{})
+	patch.ApplyTo(&config)
+	g.Expect(config.ToAPI().Extensions).To(HaveValue(Equal(models.Extensions{})))
+
+	patch = models.ConfigurationPatchFromAPI(pm.PerformanceServiceConfigurationPatch{
+		Extensions: nullable.NewNullNullable[models.Extensions](),
+	})
+	patch.ApplyTo(&config)
+	g.Expect(config.ToAPI().Extensions).To(BeNil())
 }
 
 func TestPerformanceServiceConfigurationPatchApplyTo(t *testing.T) {
