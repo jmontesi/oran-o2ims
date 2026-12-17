@@ -87,6 +87,23 @@ func TestWritePerformanceServiceConfiguration(t *testing.T) {
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 }
 
+func TestEmptyExpectedVersionsSkipsVersionCheck(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	versions := []int64{}
+	config := models.PerformanceServiceConfiguration{RetentionPeriod: 14}
+
+	pool.ExpectQuery(updateConfigQuery).WithArgs(config.RetentionPeriod, config.Extensions, 1, 1).
+		WillReturnRows(pool.NewRows(configColumns).AddRow(14, nil, int64(2)))
+	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), config, versions...)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(saved.RetentionPeriod).To(Equal(14))
+
+	pool.ExpectQuery(getConfigQuery).WithArgs(1).WillReturnRows(pool.NewRows(configColumns))
+	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfigurationPatch{}, versions...)
+	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
+}
+
 func TestPatchPerformanceServiceConfiguration(t *testing.T) {
 	g := NewWithT(t)
 	r, pool := configRepository(t)

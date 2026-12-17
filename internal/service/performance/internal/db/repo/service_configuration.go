@@ -31,7 +31,7 @@ var ErrInvalidRetentionPeriod = errors.New("invalid retention period")
 var ErrPreconditionFailed = errors.New("performance service configuration version mismatch")
 
 // PerformanceServiceConfigurationRepository reads and updates the service's single configuration.
-// Omit expectedVersions for an unconditional write. Otherwise, one version must match.
+// An omitted or empty expectedVersions list skips the version check. Otherwise, one version must match.
 type PerformanceServiceConfigurationRepository interface {
 	GetPerformanceServiceConfiguration(ctx context.Context) (*models.PerformanceServiceConfiguration, error)
 	ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error)
@@ -121,7 +121,7 @@ func validateRetentionPeriod(days *int) error {
 
 func configurationFilter(expectedVersions []int64) psql.Expression {
 	row := psql.Quote("id").EQ(psql.Arg(1))
-	if expectedVersions == nil {
+	if len(expectedVersions) == 0 {
 		return row
 	}
 	return psql.And(row, psql.Quote("version").EQ(psql.Any(psql.Arg(expectedVersions))))
@@ -133,7 +133,7 @@ func (r *PerformanceRepository) queryConfiguration(ctx context.Context, query bo
 		return nil, fmt.Errorf("build performance service configuration query: %w", err)
 	}
 	config, err := svcutils.ExecuteCollectExactlyOneRow[models.PerformanceServiceConfiguration](ctx, r.Db, sql, args)
-	if expectedVersions != nil && errors.Is(err, svcutils.ErrNotFound) {
+	if len(expectedVersions) > 0 && errors.Is(err, svcutils.ErrNotFound) {
 		return nil, ErrPreconditionFailed
 	}
 	return config, err
