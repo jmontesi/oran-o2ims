@@ -82,6 +82,49 @@
       "requireSourceScope": "metrics_list.yaml",
       "reason": "This is the only mapping whose PromQL uses ${sourceScope} without declaring a sourceScopeRequirement, so verified source filters were silently skipped and two sources' CPU series could both be returned.",
       "evidence": "A scan of the shipped catalog found 240 mappings using ${sourceScope}; cpuUtilization is the sole one with no sourceScopeRequirement."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "kubelet_runtime_operations_duration_seconds_sum",
+      "addIdentityLabels": ["node"],
+      "addDimensionLabels": ["operation_type"],
+      "reason": "The draft omits the node identity, so every node in a cluster renders the same query and one node's series can be attributed to every node target; it also omits operation_type, so one node's operations share an identity and dimension key and are rejected as ambiguous.",
+      "evidence": "Lab spoke and hub (local-cluster): kubelet-scraped series carry node=<Kubernetes node name> and instance=<node IP>:10250, so only node matches a ClusterResource target; each node reports one series per operation_type, and the live evaluator rejects them as AMBIGUOUS_SERIES until the label is a dimension."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "kubelet_volume_stats_available_bytes",
+      "addIdentityLabels": ["node"],
+      "addDimensionLabels": ["namespace", "persistentvolumeclaim"],
+      "reason": "The draft omits the node identity, so every node in a cluster renders the same query and one node's series can be attributed to every node target; it also omits the volume identity, so one node's volumes share an identity and dimension key and are rejected as ambiguous.",
+      "evidence": "Hub (local-cluster); the lab spoke reported no series in 24h: kubelet-scraped series carry node=<Kubernetes node name> and instance=<node IP>:10250, so only node matches a ClusterResource target; each node reports one series per namespace and persistentvolumeclaim, and the live evaluator rejects them as AMBIGUOUS_SERIES until those labels are dimensions."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "kubelet_volume_stats_capacity_bytes",
+      "addIdentityLabels": ["node"],
+      "addDimensionLabels": ["namespace", "persistentvolumeclaim"],
+      "reason": "The draft omits the node identity, so every node in a cluster renders the same query and one node's series can be attributed to every node target; it also omits the volume identity, so one node's volumes share an identity and dimension key and are rejected as ambiguous.",
+      "evidence": "Hub (local-cluster); the lab spoke reported no series in 24h: kubelet-scraped series carry node=<Kubernetes node name> and instance=<node IP>:10250, so only node matches a ClusterResource target; each node reports one series per namespace and persistentvolumeclaim, and the live evaluator rejects them as AMBIGUOUS_SERIES until those labels are dimensions."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "machine_memory_bytes",
+      "addIdentityLabels": ["node"],
+      "reason": "The draft omits the node identity, so every node in a cluster renders the same query and one node's series can be attributed to every node target.",
+      "evidence": "Lab spoke and hub (local-cluster): kubelet-scraped series carry node=<Kubernetes node name> and instance=<node IP>:10250, so only node matches a ClusterResource target."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "kubelet_running_container_count",
+      "disable": "kubelet_running_container_count was renamed kubelet_running_containers.",
+      "evidence": "No series in hub Thanos; the hub's own Prometheus exports kubelet_running_containers (with a node label) and not the old name."
+    },
+    {
+      "class": "oran.o2ims.cluster.ClusterResource",
+      "name": "kubelet_runtime_operations",
+      "disable": "kubelet_runtime_operations was renamed kubelet_runtime_operations_total.",
+      "evidence": "No series in hub Thanos; the hub's own Prometheus exports kubelet_runtime_operations_total (with a node label) and not the old name."
     }
   ]
 }
