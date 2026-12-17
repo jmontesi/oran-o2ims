@@ -8,6 +8,7 @@ package repo
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
@@ -40,16 +41,22 @@ type Repository interface {
 	GetJob(context.Context, uuid.UUID) (*models.MeasurementJob, error)
 	CreateJob(context.Context, models.MeasurementJob) (*models.MeasurementJob, error)
 	UpdateJob(ctx context.Context, job models.MeasurementJob, expectedVersions ...int64) (*models.MeasurementJob, error)
+	// PatchJob atomically applies a JSON Merge Patch to a consumer-created job's
+	// definition. The original patch preserves explicit nulls and omitted fields.
+	PatchJob(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.MeasurementJob, error)
 	DeleteJob(ctx context.Context, id uuid.UUID, expectedVersions ...int64) error
 
 	ListCollectedMeasurements(ctx context.Context, jobID uuid.UUID) ([]models.CollectedMeasurement, error)
+	// SaveCollectedMeasurement preserves the add/remove history until the job is purged.
 	SaveCollectedMeasurement(context.Context, models.CollectedMeasurement) error
-	DeleteCollectedMeasurement(ctx context.Context, jobID, objectTypeID, definitionID uuid.UUID) error
 
 	ListSubscriptions(context.Context, PageRequest) (Page[models.PerformanceSubscription], error)
 	GetSubscription(context.Context, uuid.UUID) (*models.PerformanceSubscription, error)
 	CreateSubscription(context.Context, models.PerformanceSubscription) (*models.PerformanceSubscription, error)
 	UpdateSubscription(ctx context.Context, sub models.PerformanceSubscription, expectedVersions ...int64) (*models.PerformanceSubscription, error)
+	// PatchSubscription atomically applies a JSON Merge Patch to the subscription
+	// definition and preserves the delivery worker's event cursor.
+	PatchSubscription(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.PerformanceSubscription, error)
 	DeleteSubscription(ctx context.Context, id uuid.UUID, expectedVersions ...int64) error
 	AdvanceSubscriptionCursor(ctx context.Context, id uuid.UUID, sequenceID int) error
 }

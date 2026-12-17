@@ -19,7 +19,9 @@ validate requests and return HTTP 501 pending their implementation.
   credentials, PostgreSQL database and migration, ingress, monitoring and
   service account. Configuration persistence supports conditional writes.
   Implement job, collected-measurement, subscription and notification-outbox
-  operations against the shared repository interface.
+  operations against the shared repository interface. Keep each definition's
+  add/remove history until its job is purged. A deprecated job is eligible for
+  purge once its last associated measurement has expired.
 - **Catalog, scope and queries.** Start P2a with one KubernetesNode CPU measure,
   resolve it through the shared cluster and inventory clients, and verify its
   value and attribution. P2b adds the versioned catalog, filtered at startup
@@ -33,8 +35,10 @@ validate requests and return HTTP 501 pending their implementation.
   writes. Read the MCO interval directly on job changes and evaluation ticks
   using the injected `PerformanceServerConfig.CollectionInterval` function.
   Reject sub-floor requests and clamp existing jobs if the floor rises.
-  Evaluate ordinary and multi-input measures with one PromQL range expression
-  per recipe. Use the evaluation instant for `measurementCollectionTime`.
+  For each recipe, group expected targets by collecting cluster, verified source
+  binding and covered window. Issue one PromQL range query per group. Attribute
+  each series to its inventory target and report missing evaluation steps for
+  expected targets. Use the evaluation instant for `measurementCollectionTime`.
   P4 adds single-active reporting, in-memory per-series change and heartbeat
   state, callback validation and NOTIFICATION delivery through the outbox.
   Report missing coverage using job status and DATA_UNAVAILABLE. FILE and

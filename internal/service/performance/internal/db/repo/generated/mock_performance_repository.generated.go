@@ -11,6 +11,7 @@ package generated
 
 import (
 	context "context"
+	json "encoding/json"
 	reflect "reflect"
 
 	uuid "github.com/google/uuid"
@@ -86,20 +87,6 @@ func (m *MockRepository) CreateSubscription(arg0 context.Context, arg1 models.Pe
 func (mr *MockRepositoryMockRecorder) CreateSubscription(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscription", reflect.TypeOf((*MockRepository)(nil).CreateSubscription), arg0, arg1)
-}
-
-// DeleteCollectedMeasurement mocks base method.
-func (m *MockRepository) DeleteCollectedMeasurement(ctx context.Context, jobID, objectTypeID, definitionID uuid.UUID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteCollectedMeasurement", ctx, jobID, objectTypeID, definitionID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteCollectedMeasurement indicates an expected call of DeleteCollectedMeasurement.
-func (mr *MockRepositoryMockRecorder) DeleteCollectedMeasurement(ctx, jobID, objectTypeID, definitionID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteCollectedMeasurement", reflect.TypeOf((*MockRepository)(nil).DeleteCollectedMeasurement), ctx, jobID, objectTypeID, definitionID)
 }
 
 // DeleteJob mocks base method.
@@ -272,6 +259,26 @@ func (mr *MockRepositoryMockRecorder) ListSubscriptions(arg0, arg1 any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSubscriptions", reflect.TypeOf((*MockRepository)(nil).ListSubscriptions), arg0, arg1)
 }
 
+// PatchJob mocks base method.
+func (m *MockRepository) PatchJob(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.MeasurementJob, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, id, patch}
+	for _, a := range expectedVersions {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PatchJob", varargs...)
+	ret0, _ := ret[0].(*models.MeasurementJob)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PatchJob indicates an expected call of PatchJob.
+func (mr *MockRepositoryMockRecorder) PatchJob(ctx, id, patch any, expectedVersions ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, id, patch}, expectedVersions...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchJob", reflect.TypeOf((*MockRepository)(nil).PatchJob), varargs...)
+}
+
 // PatchPerformanceServiceConfiguration mocks base method.
 func (m *MockRepository) PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
 	m.ctrl.T.Helper()
@@ -290,6 +297,26 @@ func (mr *MockRepositoryMockRecorder) PatchPerformanceServiceConfiguration(ctx, 
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, patch}, expectedVersions...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchPerformanceServiceConfiguration", reflect.TypeOf((*MockRepository)(nil).PatchPerformanceServiceConfiguration), varargs...)
+}
+
+// PatchSubscription mocks base method.
+func (m *MockRepository) PatchSubscription(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.PerformanceSubscription, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, id, patch}
+	for _, a := range expectedVersions {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PatchSubscription", varargs...)
+	ret0, _ := ret[0].(*models.PerformanceSubscription)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PatchSubscription indicates an expected call of PatchSubscription.
+func (mr *MockRepositoryMockRecorder) PatchSubscription(ctx, id, patch any, expectedVersions ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, id, patch}, expectedVersions...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchSubscription", reflect.TypeOf((*MockRepository)(nil).PatchSubscription), varargs...)
 }
 
 // PendingReports mocks base method.

@@ -18,8 +18,10 @@ import (
 )
 
 // Query pairs one inventory target and recipe with the verified source bindings
-// covering its evaluation window. Evaluate each binding separately. An empty
-// Bindings slice records missing coverage for this target without issuing a query.
+// covering its evaluation window. Group targets for the same recipe, collecting
+// cluster, verified binding and covered window into one range query. Keep each
+// target for attribution and missing coverage. Empty Bindings means no query for
+// that target.
 type Query struct {
 	Target   resolver.Target
 	Entry    pmdictionary.Entry
@@ -48,8 +50,10 @@ type EvaluatedSample struct {
 type Missing struct {
 	Object       pm.MeasuredResource
 	DefinitionID *uuid.UUID
-	Dimensions   map[string]string
-	Reason       string
+	// EvaluationTime identifies the missing grid step. Nil denotes a whole-window outage.
+	EvaluationTime *time.Time
+	Dimensions     map[string]string
+	Reason         string
 }
 
 type Health string
