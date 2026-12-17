@@ -5,6 +5,7 @@
 //
 //	mockgen -source=service_configuration.go -destination=generated/mock_repo.generated.go -package=generated
 //
+
 // Package generated is a generated GoMock package.
 package generated
 
@@ -20,6 +21,7 @@ import (
 type MockPerformanceServiceConfigurationRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MockPerformanceServiceConfigurationRepositoryMockRecorder
+	isgomock struct{}
 }
 
 // MockPerformanceServiceConfigurationRepositoryMockRecorder is the mock recorder for MockPerformanceServiceConfigurationRepository.
