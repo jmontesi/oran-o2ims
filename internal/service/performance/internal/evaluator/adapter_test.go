@@ -379,6 +379,8 @@ var _ = Describe("RangeEvaluator", func() {
 			Expect(res.Samples).To(HaveLen(2))
 			Expect(res.Samples[0].EvaluationTime).To(Equal(time.Unix(1300, 0)))
 			Expect(reasons(res)).To(Equal([]string{string(CodeAmbiguousSeries)}))
+			Expect(res.Unavailable[0].EvaluationTime).ToNot(BeNil(), "the dropped step keeps its time")
+			Expect(*res.Unavailable[0].EvaluationTime).To(Equal(time.Unix(1000, 0)))
 			Expect(res.Health).To(Equal(thanos.Degraded))
 		})
 
@@ -447,6 +449,72 @@ var _ = Describe("RangeEvaluator", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(res.Samples).To(BeEmpty())
 			Expect(reasons(res)).To(Equal([]string{string(CodeNoSeriesResolved)}))
+		})
+
+		It("reports a step whose only samples are another target's at that step's time", func() {
+			own := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl"}
+			stale := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", ClusterIDLabel: uuid.NewString()}
+			querier.results[rangeCR] = thanos.RangeResult{Series: []thanos.Matrix{
+				{Labels: own, Points: []thanos.Sample{
+					{Labels: own, Value: 40, Timestamp: time.Unix(1000, 0)},
+					{Labels: own, Value: 42, Timestamp: time.Unix(1600, 0)},
+				}},
+				{Labels: stale, Points: []thanos.Sample{{Labels: stale, Value: 99, Timestamp: time.Unix(1300, 0)}}},
+			}}
+			res, err := ev.Evaluate(ctx, []thanos.Query{crQuery()}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Samples).To(HaveLen(2))
+			Expect(res.Unavailable).To(HaveLen(1), "one per-step entry, no whole-window entry")
+			Expect(res.Unavailable[0].EvaluationTime).ToNot(BeNil())
+			Expect(*res.Unavailable[0].EvaluationTime).To(Equal(time.Unix(1300, 0)))
+			Expect(res.Unavailable[0].Reason).To(Equal(string(CodeNoSeriesResolved)))
+			Expect(res.Health).To(Equal(thanos.Degraded))
+		})
+
+		It("stays running when foreign samples arrive beside the target's at every step", func() {
+			querier.results[rangeCR] = thanos.RangeResult{Series: []thanos.Matrix{
+				matrix(map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl"}, 40, 41, 42),
+				matrix(map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", ClusterIDLabel: uuid.NewString()}, 90, 91, 92),
+			}}
+			res, err := ev.Evaluate(ctx, []thanos.Query{crQuery()}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Samples).To(HaveLen(3))
+			Expect(res.Unavailable).To(BeEmpty(), "every step was covered by the target's own series")
+			Expect(res.Health).To(Equal(thanos.Running))
+		})
+
+		It("refuses a node target without a node identity matcher", func() {
+			q := crQuery()
+			q.Target.Matchers = map[string]string{"cluster": "spoke-1"}
+			res, err := ev.Evaluate(ctx, []thanos.Query{q}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(querier.calls).To(BeEmpty(), "every node target would accept every node's series")
+			Expect(res.Unavailable).To(Equal([]thanos.Missing{{Object: crTarget.Object, DefinitionID: &crDef, Reason: string(CodeNoSeriesResolved)}}))
+			Expect(res.Health).To(Equal(thanos.Failed))
+		})
+
+		It("reports each series when a dimension label tells them apart", func() {
+			// kubelet_volume_stats_* report one series per volume on a node; the
+			// catalog's dimension overrides keep them apart instead of rejecting
+			// the step as ambiguous.
+			m, ok := ev.Catalog.ByID(crDef.String())
+			Expect(ok).To(BeTrue())
+			m.DimensionLabels = []string{"persistentvolumeclaim"}
+			volA := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", "persistentvolumeclaim": "a"}
+			volB := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", "persistentvolumeclaim": "b"}
+			querier.results[rangeCR] = thanos.RangeResult{Series: []thanos.Matrix{
+				matrix(volA, 40, 41, 42), matrix(volB, 50, 51, 52),
+			}}
+			res, err := ev.Evaluate(ctx, []thanos.Query{crQuery()}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Health).To(Equal(thanos.Running))
+			Expect(res.Samples).To(HaveLen(6))
+			volumes := map[string]bool{}
+			for _, s := range res.Samples {
+				volumes[s.Dimensions["persistentvolumeclaim"]] = true
+			}
+			Expect(volumes).To(HaveKey("a"))
+			Expect(volumes).To(HaveKey("b"))
 		})
 
 		It("accepts a short node name for an FQDN target", func() {

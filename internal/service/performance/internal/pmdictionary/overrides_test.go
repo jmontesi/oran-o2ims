@@ -52,6 +52,24 @@ var _ = ginkgo.Describe("Overrides", func() {
 		Expect(util.SourceScopeRequirement.Channel).To(Equal(ChannelMetricsList))
 	})
 
+	ginkgo.It("gives the kubelet node recipes the labels that tell their series apart", func() {
+		c, err := Load()
+		Expect(err).ToNot(HaveOccurred())
+
+		for _, name := range []string{"kubelet_volume_stats_available_bytes", "kubelet_volume_stats_capacity_bytes"} {
+			m, ok := c.ByName(ClassClusterResource, name)
+			Expect(ok).To(BeTrue())
+			Expect(m.IdentityLabels).To(ContainElement("node"), "%s needs the node identity", name)
+			Expect(m.DimensionLabels).To(ContainElements("namespace", "persistentvolumeclaim"),
+				"%s needs the volume identity as dimensions", name)
+		}
+
+		ops, ok := c.ByName(ClassClusterResource, "kubelet_runtime_operations_duration_seconds_sum")
+		Expect(ok).To(BeTrue())
+		Expect(ops.IdentityLabels).To(ContainElement("node"))
+		Expect(ops.DimensionLabels).To(ContainElement("operation_type"))
+	})
+
 	ginkgo.DescribeTable("rejects an invalid override",
 		func(o Override) {
 			_, err := Parse(overrideDoc(o))

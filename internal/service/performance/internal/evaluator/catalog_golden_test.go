@@ -30,6 +30,16 @@ import (
 // rendered PromQL. These specs replay it through the RangeEvaluator.
 const resolverGolden = "../resolver/testdata/catalog.golden.json"
 
+// unidentifiedNodeRecipes are the ClusterResource recipes whose mapping names
+// no node identity label, so they render with only a cluster matcher. The
+// evaluator reports them NO_SERIES_RESOLVED until an override adds the label.
+// Their node label could not be confirmed: no lab cluster exports them.
+var unidentifiedNodeRecipes = []string{ //nolint:gochecknoglobals // test fixture
+	"descheduler:nodepressure:cpu:avg1m",
+	"descheduler:nodeutilization:cpu:avg1m",
+	"node_accelerator_card_info",
+}
+
 type goldenTarget struct {
 	Object            string            `json:"object"`
 	CollectingCluster string            `json:"collectingCluster"`
@@ -224,6 +234,14 @@ var _ = Describe("RangeEvaluator over every catalog recipe", func() {
 			switch e.Outcome {
 			case "RENDERED":
 				r, targets := evaluate(m, e, inRange(unit), true)
+				unidentified := m.Class == pmdictionary.ClassClusterResource && slices.Contains(unidentifiedNodeRecipes, e.Name)
+				Expect(identifiesNode(targets[0])).To(Equal(!unidentified),
+					"only the listed cluster-only recipes lack a node identity matcher")
+				if unidentified {
+					// Every node target would accept every node's series.
+					expectMissing(r, targets, CodeNoSeriesResolved, thanos.Failed)
+					return
+				}
 				want := make([]string, len(e.Targets))
 				for i, g := range e.Targets {
 					want[i] = g.PromQL

@@ -238,10 +238,10 @@ var _ = Describe("Catalog golden file", Ordered, func() {
 			counts[e.Outcome]++
 		}
 		Expect(counts).To(Equal(map[string]int{
-			outcomeRendered:    244,
+			outcomeRendered:    242,
 			outcomeUnresolved:  41,
 			outcomeUnsupported: 2,
-			outcomeDisabled:    8,
+			outcomeDisabled:    10,
 		}))
 	})
 })
