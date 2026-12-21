@@ -29,14 +29,14 @@ import (
 const jobPageSize = 100
 
 var (
-	ErrInvalidJobDefinition = errors.New("job requires a positive collection interval and measurement selection criteria")
-	ErrInvalidJobFilter     = errors.New("invalid measurement job filter")
+	ErrInvalidJobDefinition = errors.New("job requires an ID, a positive collection interval and measurement selection criteria")
+	ErrInvalidJobFilter     = errors.New("job filters must be applied by the management layer")
 	ErrInvalidPageMarker    = errors.New("invalid page marker")
 )
 
-// CreateJob lets PostgreSQL generate an ID unless the catalog supplied one.
+// CreateJob preserves the ID assigned by the API or catalog.
 func (r *PerformanceRepository) CreateJob(ctx context.Context, job models.MeasurementJob) (*models.MeasurementJob, error) {
-	if job.Definition.CollectionInterval < 1 || job.Definition.MeasurementSelectionCriteria == nil {
+	if job.ID == uuid.Nil || job.Definition.CollectionInterval < 1 || job.Definition.MeasurementSelectionCriteria == nil {
 		return nil, ErrInvalidJobDefinition
 	}
 	if job.State == "" {
@@ -47,9 +47,6 @@ func (r *PerformanceRepository) CreateJob(ctx context.Context, job models.Measur
 	}
 	fields := svcutils.GetNonNilDBTagsFromStruct(job)
 	delete(fields, "Version")
-	if job.ID == uuid.Nil {
-		delete(fields, "ID")
-	}
 	columns, values := svcutils.GetColumnsAndValues(job, fields)
 	return r.queryJob(ctx, psql.Insert(
 		im.Into(job.TableName(), columns...),
@@ -67,21 +64,17 @@ func (r *PerformanceRepository) GetJob(ctx context.Context, id uuid.UUID) (*mode
 	))
 }
 
-// ListJobs filters before paging. The marker identifies the last returned UUID,
-// so a page can be resumed even when that row has since been deleted.
+// ListJobs returns stored jobs in ascending UUID order. Management merges
+// them with catalog jobs and filters the combined results.
 func (r *PerformanceRepository) ListJobs(ctx context.Context, request PageRequest) (Page[models.MeasurementJob], error) {
 	var page Page[models.MeasurementJob]
+	if request.Filter != "" {
+		return page, ErrInvalidJobFilter
+	}
 	job := models.MeasurementJob{}
 	id := psql.Quote(job.PrimaryKey())
 	query := psql.Select(sm.Columns(jobColumns()...), sm.From(job.TableName()),
 		sm.OrderBy(id).Asc(), sm.Limit(jobPageSize+1))
-	if request.Filter != "" {
-		filter, err := jobFilter(svcutils.GetAllDBTagsFromStruct(job), request.Filter)
-		if err != nil {
-			return page, fmt.Errorf("%w: %w", ErrInvalidJobFilter, err)
-		}
-		query.Apply(sm.Where(filter))
-	}
 	if request.Next != "" {
 		if len(request.Next) != base64.RawURLEncoding.EncodedLen(len(uuid.UUID{})) {
 			return page, ErrInvalidPageMarker
@@ -138,14 +131,16 @@ func (r *PerformanceRepository) queryJob(ctx context.Context, query bob.Query) (
 // Keep the column order aligned with readJob for SELECT and INSERT RETURNING.
 func jobColumns() []any {
 	tags := svcutils.GetAllDBTagsFromStruct(models.MeasurementJob{})
-	return []any{tags["ID"], tags["Version"], tags["Definition"], tags["State"], tags["Status"], tags["Preinstalled"], tags["Suspension"]}
+	return []any{tags["ID"], tags["Version"], tags["Definition"], tags["State"], tags["Status"],
+		tags["Preinstalled"], tags["Suspension"], tags["LastActiveAt"]}
 }
 
 // pgx's default JSON decoding rounds large integers in the extensions map.
 func readJob(row pgx.CollectableRow) (models.MeasurementJob, error) {
 	var job models.MeasurementJob
 	var definition []byte
-	if err := row.Scan(&job.ID, &job.Version, &definition, &job.State, &job.Status, &job.Preinstalled, &job.Suspension); err != nil {
+	if err := row.Scan(&job.ID, &job.Version, &definition, &job.State, &job.Status,
+		&job.Preinstalled, &job.Suspension, &job.LastActiveAt); err != nil {
 		return job, fmt.Errorf("scan measurement job: %w", err)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(definition))

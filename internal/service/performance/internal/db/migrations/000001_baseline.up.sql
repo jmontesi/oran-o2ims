@@ -13,7 +13,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- A virtual job stores the query definition. Sample history remains in Thanos.
 CREATE TABLE measurement_job (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY,
     version BIGINT NOT NULL DEFAULT 1,
     definition JSONB NOT NULL,
     state TEXT NOT NULL,
