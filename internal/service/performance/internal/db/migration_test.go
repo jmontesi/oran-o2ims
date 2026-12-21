@@ -211,6 +211,10 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		g.Expect(config.Extensions).To(HaveKeyWithValue("second", true))
 	})
 
+	t.Run("measurement job persistence", func(t *testing.T) {
+		testMeasurementJobs(t, pool)
+	})
+
 	t.Run("virtual job bookkeeping and addressed outbox", func(t *testing.T) {
 		jobID, typeID, definitionID, subID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 		_, err := pool.Exec(ctx, "INSERT INTO measurement_job (id, definition, state, status) VALUES ($1,'{}','ACTIVE','RUNNING')", jobID)
