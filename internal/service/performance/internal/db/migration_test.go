@@ -30,7 +30,7 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
-	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/jobretention"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -182,6 +182,10 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		g.Expect(cleared.Configuration.Extensions).To(BeNil())
 	})
 
+	t.Run("retention cleanup", func(t *testing.T) {
+		testRetentionCleanup(t, pool)
+	})
+
 	t.Run("concurrent patches preserve both keys", func(t *testing.T) {
 		g := NewWithT(t)
 		var writes errgroup.Group
@@ -233,9 +237,6 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("configuration HTTP round trip", func(t *testing.T) {
 		testConfigurationHTTP(t, repository)
 	})
-	t.Run("retention cleanup", func(t *testing.T) {
-		testRetentionCleanup(t, pool)
-	})
 	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
@@ -247,7 +248,12 @@ func testRetentionCleanup(t *testing.T, pool *pgxpool.Pool) {
 	g := NewWithT(t)
 	ctx := t.Context()
 	r := &repo.PerformanceRepository{Db: pool}
-	cleanup := serviceconfig.Cleanup{Repository: r}
+	cleanup := jobretention.Worker{Repository: r}
+	// Other subtests share this isolated schema and expect an empty job table.
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
+		requireDatabaseSuccess(t, err)
+	}()
 	_, err := r.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: 7})
 	requireDatabaseSuccess(t, err)
 
