@@ -20,6 +20,7 @@ CREATE TABLE measurement_job (
     status TEXT NOT NULL,
     preinstalled BOOLEAN NOT NULL DEFAULT FALSE,
     suspension JSONB,
+    last_active_at TIMESTAMPTZ, -- When evaluation actually stopped.
     CHECK ((state = 'ACTIVE' AND status IN ('RUNNING', 'FAILED', 'DEGRADED'))
         OR (state = 'SUSPENDED' AND status = 'IDLE')
         OR (state = 'DEPRECATED' AND status = 'PENDING_DELETE'))
