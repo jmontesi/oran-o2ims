@@ -30,8 +30,6 @@ paths:
           $ref: "#/components/responses/Error403"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/api_versions:
     get:
@@ -57,8 +55,6 @@ paths:
           $ref: "#/components/responses/Error403"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/measurementJobs:
     get:
@@ -98,10 +94,10 @@ paths:
           $ref: "#/components/responses/Error401"
         '403':
           $ref: "#/components/responses/Error403"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     post:
       operationId: createMeasurementJob
       summary: Create a virtual measurement job
@@ -138,10 +134,10 @@ paths:
           $ref: "#/components/responses/Error401"
         '403':
           $ref: "#/components/responses/Error403"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}:
     parameters:
@@ -186,10 +182,10 @@ paths:
           $ref: "#/components/responses/Error403"
         '404':
           $ref: "#/components/responses/Error404"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     patch:
       operationId: patchMeasurementJob
       summary: Update a consumer-created job
@@ -230,10 +226,10 @@ paths:
           $ref: "#/components/responses/Error409"
         '412':
           $ref: "#/components/responses/Error412"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     delete:
       operationId: deleteMeasurementJob
       summary: Deprecate a suspended consumer-created job
@@ -255,10 +251,10 @@ paths:
           $ref: "#/components/responses/Error404"
         '409':
           $ref: "#/components/responses/Error409"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/suspend:
     parameters:
@@ -295,10 +291,10 @@ paths:
           $ref: "#/components/responses/Error404"
         '409':
           $ref: "#/components/responses/Error409"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/measurementJobs/{measurementJobId}/resume:
     parameters:
@@ -329,10 +325,10 @@ paths:
           $ref: "#/components/responses/Error404"
         '409':
           $ref: "#/components/responses/Error409"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/performanceServiceConfiguration:
     get:
@@ -480,10 +476,10 @@ paths:
           $ref: "#/components/responses/Error401"
         '403':
           $ref: "#/components/responses/Error403"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     post:
       operationId: createSubscription
       summary: Subscribe to performance reports
@@ -534,10 +530,10 @@ paths:
           $ref: "#/components/responses/Error401"
         '403':
           $ref: "#/components/responses/Error403"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
   /O2ims_infrastructurePerformance/v2/performanceSubscriptions/{performanceSubscriptionId}:
     parameters:
@@ -582,10 +578,10 @@ paths:
           $ref: "#/components/responses/Error403"
         '404':
           $ref: "#/components/responses/Error404"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     patch:
       operationId: patchSubscription
       summary: Update a performance subscription
@@ -622,12 +618,14 @@ paths:
           $ref: "#/components/responses/Error403"
         '404':
           $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
         '412':
           $ref: "#/components/responses/Error412"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
     delete:
       operationId: deleteSubscription
       summary: Remove a performance subscription
@@ -647,10 +645,10 @@ paths:
           $ref: "#/components/responses/Error403"
         '404':
           $ref: "#/components/responses/Error404"
+        '503':
+          $ref: "#/components/responses/Error503"
         '500':
           $ref: "#/components/responses/Error500"
-        '501':
-          $ref: "#/components/responses/Error501"
 
 components:
   securitySchemes:
@@ -735,8 +733,8 @@ components:
           schema:
             $ref: "../../common/api/openapi.yaml#/components/schemas/ProblemDetails"
 
-    Error501:
-      description: Operation not implemented in the PoC skeleton
+    Error503:
+      description: Management storage is unavailable
       content:
         application/problem+json:
           schema:
@@ -799,22 +797,31 @@ components:
           $ref: "#/components/schemas/MeasurementSelectionCriteria"
         extensions:
           type: object
+          x-go-type: serviceconfig.Extensions
+          x-go-type-import:
+            path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig
           additionalProperties: true
 
     MeasurementJobUpdate:
       type: object
+      x-go-type: json.RawMessage
       properties:
         consumerPerformanceJobId:
+          nullable: true
           type: string
         collectionInterval:
           type: integer
           minimum: 1
           description: Evaluation step in seconds, bounded below by the effective ACM collection interval.
         resourceScopeCriteria:
-          $ref: "#/components/schemas/ResourceScopeCriteria"
+          type: object
+          additionalProperties: true
+          nullable: true
         measurementSelectionCriteria:
-          $ref: "#/components/schemas/MeasurementSelectionCriteria"
+          type: object
+          additionalProperties: true
         extensions:
+          nullable: true
           type: object
           additionalProperties: true
       additionalProperties: false
@@ -965,6 +972,7 @@ components:
 
     PerformanceSubscriptionCriteria:
       type: object
+      additionalProperties: false
       properties:
         jobCriteria:
           type: array
@@ -990,6 +998,7 @@ components:
 
     PerformanceReportingFrequency:
       type: object
+      additionalProperties: false
       required:
       - subscriptionMode
       properties:
@@ -1037,24 +1046,32 @@ components:
           description: SMO webhook address for NOTIFICATION delivery.
         extensions:
           type: object
+          x-go-type: serviceconfig.Extensions
+          x-go-type-import:
+            path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig
           additionalProperties: true
 
     PerformanceSubscriptionUpdate:
       type: object
+      x-go-type: json.RawMessage
       properties:
         consumerPerformanceSubscriptionId:
+          nullable: true
           type: string
         subscriptionCriteria:
-          $ref: "#/components/schemas/PerformanceSubscriptionCriteria"
+          type: object
+          additionalProperties: true
         reportDeliveryMechanism:
           $ref: "#/components/schemas/ReportDeliveryMechanism"
         measurementReportingFrequency:
-          $ref: "#/components/schemas/PerformanceReportingFrequency"
+          type: object
+          additionalProperties: true
         callback:
           type: string
           format: uri
           description: SMO webhook address for NOTIFICATION delivery.
         extensions:
+          nullable: true
           type: object
           additionalProperties: true
       additionalProperties: false

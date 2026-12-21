@@ -18,6 +18,8 @@ import (
 //go:generate mockgen -destination=generated/mock_performance_repository.generated.go -package=generated . Repository
 
 // PageRequest applies selection before paging. Next is opaque to callers.
+// Both collections return rows in ascending UUID order across pages so the
+// API can merge catalog jobs and resume after the last matching ID.
 type PageRequest struct {
 	Filter string
 	Next   string

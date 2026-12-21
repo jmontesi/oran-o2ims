@@ -25,7 +25,7 @@ import (
 
 var errInvalidIfMatch = errors.New("If-Match must be * or a list of quoted entity tags")
 
-func configurationETag(version int64) string {
+func versionTag(version int64) string {
 	return `"` + strconv.FormatInt(version, 10) + `"`
 }
 
@@ -74,7 +74,7 @@ func (s *PerformanceServer) GetServiceConfiguration(ctx context.Context, _ pm.Ge
 			Error500ApplicationProblemPlusJSONResponse: pm.Error500ApplicationProblemPlusJSONResponse{Status: http.StatusInternalServerError, Detail: "Could not read performance service configuration"},
 		}, nil
 	}
-	tag := configurationETag(config.Version)
+	tag := versionTag(config.Version)
 	return pm.GetServiceConfiguration200JSONResponse{Body: config.ToAPI(), Headers: pm.GetServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
 }
 
@@ -91,7 +91,7 @@ func (s *PerformanceServer) PutServiceConfiguration(ctx context.Context, req pm.
 	if err != nil {
 		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
 	}
-	tag := configurationETag(saved.Version)
+	tag := versionTag(saved.Version)
 	return pm.PutServiceConfiguration200JSONResponse{Body: saved.ToAPI(), Headers: pm.PutServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
 }
 
@@ -105,39 +105,39 @@ func (s *PerformanceServer) PatchServiceConfiguration(ctx context.Context, req p
 	if err != nil {
 		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
 	}
-	tag := configurationETag(saved.Version)
+	tag := versionTag(saved.Version)
 	return pm.PatchServiceConfiguration200JSONResponse{Body: saved.ToAPI(), Headers: pm.PatchServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
 }
 
-// Both configuration writes expose the same ProblemDetails for the same failure.
-type configurationWriteProblem struct {
+// All management operations use the same ProblemDetails wire format.
+type problem struct {
 	status int
 	detail string
 }
 
-func configurationWriteError(ctx context.Context, ifMatch *string, err error) configurationWriteProblem {
+func configurationWriteError(ctx context.Context, ifMatch *string, err error) problem {
 	switch {
 	case errors.Is(err, errInvalidIfMatch):
-		return configurationWriteProblem{http.StatusBadRequest, errInvalidIfMatch.Error()}
+		return problem{http.StatusBadRequest, errInvalidIfMatch.Error()}
 	case errors.Is(err, repo.ErrInvalidRetentionPeriod):
-		return configurationWriteProblem{http.StatusBadRequest, "retentionPeriod must be between 1 and 2147483647 days"}
+		return problem{http.StatusBadRequest, "retentionPeriod must be between 1 and 2147483647 days"}
 	case errors.Is(err, repo.ErrPreconditionFailed), ifMatch != nil && errors.Is(err, svcutils.ErrNotFound):
-		return configurationWriteProblem{http.StatusPreconditionFailed, "If-Match does not match the current configuration ETag"}
+		return problem{http.StatusPreconditionFailed, "If-Match does not match the current configuration ETag"}
 	default:
 		slog.ErrorContext(ctx, "Failed to update performance service configuration", slog.Any("error", err))
-		return configurationWriteProblem{http.StatusInternalServerError, "Could not update performance service configuration"}
+		return problem{http.StatusInternalServerError, "Could not update performance service configuration"}
 	}
 }
 
-func (p configurationWriteProblem) VisitPutServiceConfigurationResponse(w http.ResponseWriter) error {
+func (p problem) VisitPutServiceConfigurationResponse(w http.ResponseWriter) error {
 	return p.write(w)
 }
 
-func (p configurationWriteProblem) VisitPatchServiceConfigurationResponse(w http.ResponseWriter) error {
+func (p problem) VisitPatchServiceConfigurationResponse(w http.ResponseWriter) error {
 	return p.write(w)
 }
 
-func (p configurationWriteProblem) write(w http.ResponseWriter) error {
+func (p problem) write(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(p.status)
 	if err := json.NewEncoder(w).Encode(common.ProblemDetails{Status: p.status, Detail: p.detail}); err != nil {

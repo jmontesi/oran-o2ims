@@ -182,6 +182,10 @@ func (i *FilterResponseInterceptor) Flush(r *http.Request) error {
 			// Propagate the status code to the original response writer
 			i.original.WriteHeader(i.statusCode)
 		}
+		// Even a zero-length Write can fail with ErrBodyNotAllowed on 204.
+		if i.buf.Len() == 0 {
+			return nil
+		}
 		_, err := i.original.Write(i.buf.Bytes())
 		if err != nil {
 			return fmt.Errorf("failed to write bytes: %w", err)
@@ -239,6 +243,17 @@ func sanitizeQuerySemicolons(rawQuery string) string {
 	return strings.ReplaceAll(rawQuery, ";", "%3B")
 }
 
+type handlerFilterKey struct{}
+
+// FilterInHandler lets a paginated collection evaluate its filter before
+// pagination and projection. Normalize compound filters before parameter binding.
+func FilterInHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.URL.RawQuery = sanitizeQuerySemicolons(r.URL.RawQuery)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), handlerFilterKey{}, true)))
+	})
+}
+
 // ResponseFilter intercepts the response body and removes fields that are not required.
 func ResponseFilter(adapter *FilterAdapter) Middleware {
 	return func(next http.Handler) http.Handler {
@@ -256,6 +271,10 @@ func ResponseFilter(adapter *FilterAdapter) Middleware {
 				return
 			}
 
+			if r.Context().Value(handlerFilterKey{}) == true {
+				next.ServeHTTP(w, r)
+				return
+			}
 			var selector search.Selector
 			if values, ok := query[filter]; ok && len(values) > 0 {
 				for _, value := range values {
