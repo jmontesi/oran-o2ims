@@ -76,14 +76,14 @@ func TestWritePerformanceServiceConfiguration(t *testing.T) {
 
 	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions, 1, 1).
 		WillReturnRows(pool.NewRows(configColumns).AddRow(7, models.Extensions{"region": "east"}, int64(2)))
-	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), next)
+	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), next, repo.ConfigurationPreconditions{})
 	g.Expect(err).ToNot(HaveOccurred())
 	next.Version = 2
 	g.Expect(saved).To(Equal(&next))
 
 	pool.ExpectQuery(updateConfigQuery).WithArgs(next.RetentionPeriod, next.Extensions, 1, 1).
 		WillReturnRows(pool.NewRows(configColumns))
-	_, err = r.ReplacePerformanceServiceConfiguration(t.Context(), next)
+	_, err = r.ReplacePerformanceServiceConfiguration(t.Context(), next, repo.ConfigurationPreconditions{})
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 }
 
@@ -95,12 +95,12 @@ func TestEmptyExpectedVersionsSkipsVersionCheck(t *testing.T) {
 
 	pool.ExpectQuery(updateConfigQuery).WithArgs(config.RetentionPeriod, config.Extensions, 1, 1).
 		WillReturnRows(pool.NewRows(configColumns).AddRow(14, nil, int64(2)))
-	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), config, versions...)
+	saved, err := r.ReplacePerformanceServiceConfiguration(t.Context(), config, repo.ConfigurationPreconditions{MatchVersions: versions})
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(saved.RetentionPeriod).To(Equal(14))
 
 	pool.ExpectQuery(getConfigQuery).WithArgs(1).WillReturnRows(pool.NewRows(configColumns))
-	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfigurationPatch{}, versions...)
+	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfigurationPatch{}, repo.ConfigurationPreconditions{MatchVersions: versions})
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 }
 
@@ -116,10 +116,12 @@ func TestPatchPerformanceServiceConfiguration(t *testing.T) {
 		WillReturnRows(pool.NewRows(configColumns).AddRow(14, models.Extensions{"region": "west"}, int64(2)))
 	pool.ExpectCommit()
 	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed) // pgx.BeginFunc defers rollback.
-	saved, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch)
+	saved, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{})
 	g.Expect(err).ToNot(HaveOccurred())
 	next.Version = 2
-	g.Expect(saved).To(Equal(&next))
+	g.Expect(saved.Configuration).To(Equal(&next))
+	g.Expect(saved.Changes.RetentionPeriod).To(HaveValue(Equal(14)))
+	g.Expect(saved.Changes.Extensions.IsSpecified()).To(BeFalse())
 }
 
 func TestPatchPerformanceServiceConfigurationWithNoFields(t *testing.T) {
@@ -130,16 +132,17 @@ func TestPatchPerformanceServiceConfigurationWithNoFields(t *testing.T) {
 
 	pool.ExpectQuery(getConfigQuery).WithArgs(1).
 		WillReturnRows(pool.NewRows(configColumns).AddRow(7, models.Extensions{}, int64(1)))
-	result, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch)
+	result, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{})
 	g.Expect(err).ToNot(HaveOccurred())
-	g.Expect(result).To(Equal(&current))
+	g.Expect(result.Configuration).To(Equal(&current))
+	g.Expect(result.Changes.IsEmpty()).To(BeTrue())
 
 	pool.ExpectQuery(getConfigQuery).WithArgs(1).WillReturnRows(pool.NewRows(configColumns))
-	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch)
+	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{})
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 
 	pool.ExpectQuery(getConfigQuery).WithArgs(1, []int64{1}).WillReturnRows(pool.NewRows(configColumns))
-	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch, 1)
+	_, err = r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{MatchVersions: []int64{1}})
 	g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
 }
 
@@ -157,7 +160,7 @@ func TestPatchPerformanceServiceConfigurationRollsBackFailedWrite(t *testing.T) 
 	pool.ExpectRollback()
 	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed) // pgx.BeginFunc also defers rollback.
 
-	updated, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch)
+	updated, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{})
 	g.Expect(err).To(MatchError(dbErr))
 	g.Expect(updated).To(BeNil())
 }
@@ -170,9 +173,43 @@ func TestWritePerformanceServiceConfigurationRejectsInvalidRetention(t *testing.
 		invalid = append(invalid, math.MaxInt)
 	}
 	for _, days := range invalid {
-		_, err := r.ReplacePerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfiguration{RetentionPeriod: days})
+		_, err := r.ReplacePerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfiguration{RetentionPeriod: days}, repo.ConfigurationPreconditions{})
 		g.Expect(err).To(MatchError(repo.ErrInvalidRetentionPeriod))
-		_, err = r.PatchPerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfigurationPatch{RetentionPeriod: &days})
+		_, err = r.PatchPerformanceServiceConfiguration(t.Context(), models.PerformanceServiceConfigurationPatch{RetentionPeriod: &days}, repo.ConfigurationPreconditions{})
 		g.Expect(err).To(MatchError(repo.ErrInvalidRetentionPeriod))
 	}
+}
+
+func TestConfigurationExcludesMatchingVersions(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	ctx := t.Context()
+	next := models.PerformanceServiceConfiguration{RetentionPeriod: 14}
+	conditions := repo.ConfigurationPreconditions{MatchVersions: []int64{1}, NonMatchVersions: []int64{1, 2}}
+	pool.ExpectQuery(updateConfigQuery+".*NOT.*version.*ANY").
+		WithArgs(next.RetentionPeriod, next.Extensions, 1, 1, conditions.MatchVersions, conditions.NonMatchVersions).
+		WillReturnRows(pool.NewRows(configColumns))
+	_, err := r.ReplacePerformanceServiceConfiguration(ctx, next, conditions)
+	g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+
+	pool.ExpectQuery(updateConfigQuery+".*FALSE").
+		WithArgs(next.RetentionPeriod, next.Extensions, 1, 1).
+		WillReturnRows(pool.NewRows(configColumns))
+	_, err = r.ReplacePerformanceServiceConfiguration(ctx, next, repo.ConfigurationPreconditions{NonMatchAny: true})
+	g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+}
+
+func TestConfigurationPatchNoOpPreservesVersion(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	current := models.PerformanceServiceConfiguration{Version: 1, RetentionPeriod: 7}
+	pool.ExpectBegin()
+	pool.ExpectQuery("FOR UPDATE").WithArgs(1).WillReturnRows(pool.NewRows(configColumns).AddRow(7, nil, int64(1)))
+	pool.ExpectCommit()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+	patch := models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(7)}
+	result, err := r.PatchPerformanceServiceConfiguration(t.Context(), patch, repo.ConfigurationPreconditions{})
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(result.Configuration).To(Equal(&current))
+	g.Expect(result.Changes.IsEmpty()).To(BeTrue())
 }
