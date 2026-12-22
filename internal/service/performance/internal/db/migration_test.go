@@ -240,6 +240,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("configuration HTTP round trip", func(t *testing.T) {
 		testConfigurationHTTP(t, repository)
 	})
+	t.Run("collected measurement history", func(t *testing.T) {
+		testCollectedMeasurements(t, pool)
+	})
 	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
