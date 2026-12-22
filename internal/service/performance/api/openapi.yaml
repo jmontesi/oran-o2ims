@@ -371,6 +371,7 @@ paths:
         - role:o2ims-maintainer
       parameters:
       - $ref: "#/components/parameters/ifMatch"
+      - $ref: "#/components/parameters/ifNoneMatch"
       requestBody:
         required: true
         content:
@@ -409,6 +410,7 @@ paths:
         - role:o2ims-maintainer
       parameters:
       - $ref: "#/components/parameters/ifMatch"
+      - $ref: "#/components/parameters/ifNoneMatch"
       requestBody:
         required: true
         content:
@@ -417,7 +419,7 @@ paths:
               $ref: "#/components/schemas/PerformanceServiceConfigurationPatch"
       responses:
         '200':
-          description: Success
+          description: Attributes whose stored values changed. A no-op returns an empty object.
           headers:
             ETag:
               description: Current representation version.
@@ -426,7 +428,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PerformanceServiceConfiguration"
+                $ref: "#/components/schemas/PerformanceServiceConfigurationPatchResponse"
         '400':
           $ref: "#/components/responses/Error400"
         '401':
@@ -680,6 +682,12 @@ components:
       name: If-Match
       in: header
       description: Apply only if the entity tag matches.
+      schema:
+        type: string
+    ifNoneMatch:
+      name: If-None-Match
+      in: header
+      description: Apply only if no entity tag matches. The wildcard requires that no configuration exists.
       schema:
         type: string
   responses:
@@ -963,6 +971,24 @@ components:
           description: Configured retention in days. Reportable history also depends on ACM Thanos retention.
         extensions:
           type: object
+          x-go-type: serviceconfig.Extensions
+          x-go-type-import:
+            path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig
+          additionalProperties: true
+          nullable: true
+      additionalProperties: false
+
+    PerformanceServiceConfigurationPatchResponse:
+      type: object
+      description: Resulting values for changed attributes only.
+      properties:
+        retentionPeriod:
+          type: integer
+          format: int32
+          minimum: 1
+        extensions:
+          type: object
+          description: The resulting extensions object, or null when the attribute was removed.
           x-go-type: serviceconfig.Extensions
           x-go-type-import:
             path: github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig

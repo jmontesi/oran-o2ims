@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package models_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
@@ -73,4 +74,37 @@ func TestPerformanceServiceConfigurationPatchApplyTo(t *testing.T) {
 			g.Expect(config).To(Equal(tc.want))
 		})
 	}
+}
+
+func TestConfigurationPatchResponse(t *testing.T) {
+	g := NewWithT(t)
+	before := models.PerformanceServiceConfiguration{
+		RetentionPeriod: 7,
+		Extensions:      models.Extensions{"site": map[string]any{"remove": true, "keep": json.Number("9007199254740993")}},
+	}
+	for _, tc := range []struct {
+		name     string
+		request  string
+		response string
+	}{
+		{name: "retention only", request: `{"retentionPeriod":14}`, response: `{"retentionPeriod":14}`},
+		{name: "remove one extension", request: `{"extensions":{"site":{"remove":null}}}`, response: `{"extensions":{"site":{"keep":9007199254740993}}}`},
+		{name: "remove the extensions attribute", request: `{"extensions":null}`, response: `{"extensions":null}`},
+		{name: "no changes", request: `{"retentionPeriod":7,"extensions":{"site":{"remove":true}}}`, response: `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			var body pm.PerformanceServiceConfigurationPatch
+			g.Expect(json.Unmarshal([]byte(tc.request), &body)).To(Succeed())
+			next := before
+			models.ConfigurationPatchFromAPI(body).ApplyTo(&next)
+			changes := models.ConfigurationChanges(&before, &next)
+			result := models.ConfigurationPatchResult{Configuration: &next, Changes: changes}
+			data, err := json.Marshal(result.ToResponse())
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(string(data)).To(Equal(tc.response))
+			g.Expect(changes.IsEmpty()).To(Equal(tc.response == "{}"))
+		})
+	}
+	g.Expect(before.Extensions["site"]).To(HaveKeyWithValue("remove", true))
 }

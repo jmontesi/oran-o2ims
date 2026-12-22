@@ -106,32 +106,33 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	// This number cannot round-trip through float64.
 	largeID := json.Number("9007199254740993")
 	oneDay := models.PerformanceServiceConfiguration{RetentionPeriod: 1, Extensions: map[string]any{"id": largeID}}
-	updated, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay)
+	updated, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay, repo.ConfigurationPreconditions{})
 	requireDatabaseSuccess(t, err)
 	oneDay.Version = initial.Version + 1
 	g.Expect(updated).To(Equal(&oneDay))
 	fortnight := 14
 	retentionPatch := models.PerformanceServiceConfigurationPatch{RetentionPeriod: &fortnight}
-	patched, err := repository.PatchPerformanceServiceConfiguration(ctx, retentionPatch, updated.Version)
+	patched, err := repository.PatchPerformanceServiceConfiguration(ctx, retentionPatch, repo.ConfigurationPreconditions{MatchVersions: []int64{updated.Version}})
 	requireDatabaseSuccess(t, err)
-	g.Expect(patched.Version).To(Equal(updated.Version + 1))
-	g.Expect(patched.RetentionPeriod).To(Equal(fortnight))
-	g.Expect(patched.Extensions).To(Equal(oneDay.Extensions))
-	unchanged, err := repository.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{}, patched.Version)
+	g.Expect(patched.Configuration.Version).To(Equal(updated.Version + 1))
+	g.Expect(patched.Configuration.RetentionPeriod).To(Equal(fortnight))
+	g.Expect(patched.Configuration.Extensions).To(Equal(oneDay.Extensions))
+	unchanged, err := repository.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{}, repo.ConfigurationPreconditions{MatchVersions: []int64{patched.Configuration.Version}})
 	requireDatabaseSuccess(t, err)
-	g.Expect(unchanged).To(Equal(patched))
+	g.Expect(unchanged.Configuration).To(Equal(patched.Configuration))
+	g.Expect(unchanged.Changes.IsEmpty()).To(BeTrue())
 	pool.Reset() // Read the saved configuration through a new connection.
 	g.Expect(runner.Up()).To(MatchError(migrate.ErrNoChange))
 	current, err := repository.GetPerformanceServiceConfiguration(ctx)
 	requireDatabaseSuccess(t, err)
-	g.Expect(current).To(Equal(patched))
+	g.Expect(current).To(Equal(patched.Configuration))
 
 	t.Run("stale version leaves the configuration unchanged", func(t *testing.T) {
 		g := NewWithT(t)
-		_, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay, updated.Version)
+		_, err := repository.ReplacePerformanceServiceConfiguration(ctx, oneDay, repo.ConfigurationPreconditions{MatchVersions: []int64{updated.Version}})
 		g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
 		for _, patch := range []models.PerformanceServiceConfigurationPatch{{RetentionPeriod: &oneDay.RetentionPeriod}, {}} {
-			_, err = repository.PatchPerformanceServiceConfiguration(ctx, patch, updated.Version)
+			_, err = repository.PatchPerformanceServiceConfiguration(ctx, patch, repo.ConfigurationPreconditions{MatchVersions: []int64{updated.Version}})
 			g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
 		}
 		saved, err := repository.GetPerformanceServiceConfiguration(ctx)
@@ -148,7 +149,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 				"list":   []any{"old", "values"},
 			},
 		}
-		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, updated.Version, current.Version)
+		saved, err := repository.ReplacePerformanceServiceConfiguration(ctx, replacement, repo.ConfigurationPreconditions{MatchVersions: []int64{updated.Version, current.Version}})
 		requireDatabaseSuccess(t, err)
 		replacement.Version = current.Version + 1
 		g.Expect(saved).To(Equal(&replacement))
@@ -157,25 +158,25 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 			"nested": map[string]any{"remove": nil, "new": true},
 			"list":   []any{"replacement"},
 		})}
-		merged, err := repository.PatchPerformanceServiceConfiguration(ctx, edit)
+		merged, err := repository.PatchPerformanceServiceConfiguration(ctx, edit, repo.ConfigurationPreconditions{})
 		requireDatabaseSuccess(t, err)
-		g.Expect(merged.RetentionPeriod).To(Equal(fortnight))
-		g.Expect(merged.Extensions).To(Equal(models.Extensions{
+		g.Expect(merged.Configuration.RetentionPeriod).To(Equal(fortnight))
+		g.Expect(merged.Configuration.Extensions).To(Equal(models.Extensions{
 			"nested": map[string]any{"keep": largeID, "new": true},
 			"list":   []any{"replacement"},
 		}))
 
-		absent, err := repository.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: fortnight})
+		absent, err := repository.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: fortnight}, repo.ConfigurationPreconditions{})
 		requireDatabaseSuccess(t, err)
 		g.Expect(absent.Extensions).To(BeNil())
 		emptyMap := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{})}
-		empty, err := repository.PatchPerformanceServiceConfiguration(ctx, emptyMap)
+		empty, err := repository.PatchPerformanceServiceConfiguration(ctx, emptyMap, repo.ConfigurationPreconditions{})
 		requireDatabaseSuccess(t, err)
-		g.Expect(empty.Extensions).To(Equal(models.Extensions{}))
+		g.Expect(empty.Configuration.Extensions).To(Equal(models.Extensions{}))
 		clearAll := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullNullable[map[string]any]()}
-		cleared, err := repository.PatchPerformanceServiceConfiguration(ctx, clearAll)
+		cleared, err := repository.PatchPerformanceServiceConfiguration(ctx, clearAll, repo.ConfigurationPreconditions{})
 		requireDatabaseSuccess(t, err)
-		g.Expect(cleared.Extensions).To(BeNil())
+		g.Expect(cleared.Configuration.Extensions).To(BeNil())
 	})
 
 	t.Run("concurrent patches preserve both keys", func(t *testing.T) {
@@ -186,7 +187,7 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 			writes.Go(func() error {
 				<-start
 				patch := models.PerformanceServiceConfigurationPatch{Extensions: nullable.NewNullableWithValue(map[string]any{key: true})}
-				if _, err := repository.PatchPerformanceServiceConfiguration(ctx, patch); err != nil {
+				if _, err := repository.PatchPerformanceServiceConfiguration(ctx, patch, repo.ConfigurationPreconditions{}); err != nil {
 					return fmt.Errorf("patch extension %q: %w", key, err)
 				}
 				return nil

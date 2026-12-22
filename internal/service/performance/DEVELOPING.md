@@ -13,7 +13,10 @@ serves `/healthz` and O2 version discovery at
 `/O2ims_infrastructurePerformance/v2/api_versions`. GET, PUT and PATCH on
 `/O2ims_infrastructurePerformance/v2/performanceServiceConfiguration` read
 and update the singleton PostgreSQL configuration. Each returns an ETag.
-Send it in `If-Match` to make a write conditional. A stale tag returns 412.
+Send it in `If-Match` to make a write conditional. Use `If-None-Match`
+to allow a write only when none of its tags match. A failed precondition
+returns 412. PATCH returns the resulting values of changed attributes
+and preserves the ETag for a no-op.
 
 The management API resolves preinstalled jobs per inventory type. Job reads
 return metadata and measurement membership history. Sample values belong to

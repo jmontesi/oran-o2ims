@@ -17,13 +17,15 @@ import (
 	"strings"
 
 	common "github.com/openshift-kni/oran-o2ims/internal/service/common/api/generated"
-	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 )
 
-var errInvalidIfMatch = errors.New("If-Match must be * or a list of quoted entity tags")
+var (
+	errInvalidIfMatch     = errors.New("If-Match must be * or a list of quoted entity tags")
+	errInvalidIfNoneMatch = errors.New("If-None-Match must be * or a list of quoted entity tags")
+)
 
 func versionTag(version int64) string {
 	return `"` + strconv.FormatInt(version, 10) + `"`
@@ -39,6 +41,19 @@ func expectedVersions(header *string) ([]int64, error) {
 	if list == "*" {
 		return nil, nil
 	}
+	versions, valid := parseVersionTags(list, false)
+	if !valid {
+		return nil, errInvalidIfMatch
+	}
+	if len(versions) == 0 {
+		return nil, repo.ErrPreconditionFailed
+	}
+	return versions, nil
+}
+
+// parseVersionTags ignores opaque tags that cannot match a configuration version.
+// If-None-Match uses weak comparison, so W/ tags count there as well.
+func parseVersionTags(list string, weakMatch bool) ([]int64, bool) {
 	var versions []int64
 	for list != "" {
 		// HTTP list recipients ignore empty members.
@@ -50,20 +65,42 @@ func expectedVersions(header *string) ([]int64, error) {
 		token, quoted := strings.CutPrefix(token, `"`)
 		tag, rest, closed := strings.Cut(token, `"`)
 		if !quoted || !closed || strings.IndexFunc(tag, func(r rune) bool { return r < 0x21 || r == 0x7f }) >= 0 {
-			return nil, errInvalidIfMatch
+			return nil, false
 		}
-		if v, err := strconv.ParseInt(tag, 10, 64); !weak && err == nil && v > 0 && strconv.FormatInt(v, 10) == tag {
+		if v, err := strconv.ParseInt(tag, 10, 64); (!weak || weakMatch) && err == nil && v > 0 && strconv.FormatInt(v, 10) == tag {
 			versions = append(versions, v)
 		}
 		list = strings.TrimLeft(rest, " \t")
 		if list != "" && list[0] != ',' {
-			return nil, errInvalidIfMatch
+			return nil, false
 		}
 	}
-	if len(versions) == 0 {
-		return nil, repo.ErrPreconditionFailed
+	return versions, true
+}
+
+func configurationConditions(ifMatch, ifNoneMatch *string) (repo.ConfigurationPreconditions, error) {
+	versions, err := expectedVersions(ifMatch)
+	if err != nil {
+		return repo.ConfigurationPreconditions{}, err
 	}
-	return versions, nil
+	conditions := repo.ConfigurationPreconditions{
+		MatchVersions: versions,
+		MatchAny:      ifMatch != nil && strings.Trim(*ifMatch, " \t") == "*",
+	}
+	if ifNoneMatch == nil {
+		return conditions, nil
+	}
+	list := strings.Trim(*ifNoneMatch, " \t")
+	if list == "*" {
+		conditions.NonMatchAny = true
+		return conditions, nil
+	}
+	versions, valid := parseVersionTags(list, true)
+	if !valid {
+		return repo.ConfigurationPreconditions{}, errInvalidIfNoneMatch
+	}
+	conditions.NonMatchVersions = versions
+	return conditions, nil
 }
 
 func (s *PerformanceServer) GetServiceConfiguration(ctx context.Context, _ pm.GetServiceConfigurationRequestObject) (pm.GetServiceConfigurationResponseObject, error) {
@@ -79,34 +116,34 @@ func (s *PerformanceServer) GetServiceConfiguration(ctx context.Context, _ pm.Ge
 }
 
 func (s *PerformanceServer) PutServiceConfiguration(ctx context.Context, req pm.PutServiceConfigurationRequestObject) (pm.PutServiceConfigurationResponseObject, error) {
-	versions, err := expectedVersions(req.Params.IfMatch)
+	conditions, err := configurationConditions(req.Params.IfMatch, req.Params.IfNoneMatch)
 	if err != nil {
-		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
+		return configurationWriteError(ctx, err), nil
 	}
 	config := models.PerformanceServiceConfiguration{RetentionPeriod: int(req.Body.RetentionPeriod)}
 	if req.Body.Extensions != nil {
 		config.Extensions = *req.Body.Extensions
 	}
-	saved, err := s.ConfigurationRepository.ReplacePerformanceServiceConfiguration(ctx, config, versions...)
+	saved, err := s.ConfigurationRepository.ReplacePerformanceServiceConfiguration(ctx, config, conditions)
 	if err != nil {
-		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
+		return configurationWriteError(ctx, err), nil
 	}
 	tag := versionTag(saved.Version)
 	return pm.PutServiceConfiguration200JSONResponse{Body: saved.ToAPI(), Headers: pm.PutServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
 }
 
 func (s *PerformanceServer) PatchServiceConfiguration(ctx context.Context, req pm.PatchServiceConfigurationRequestObject) (pm.PatchServiceConfigurationResponseObject, error) {
-	versions, err := expectedVersions(req.Params.IfMatch)
+	conditions, err := configurationConditions(req.Params.IfMatch, req.Params.IfNoneMatch)
 	if err != nil {
-		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
+		return configurationWriteError(ctx, err), nil
 	}
 	patch := models.ConfigurationPatchFromAPI(*req.Body)
-	saved, err := s.ConfigurationRepository.PatchPerformanceServiceConfiguration(ctx, patch, versions...)
+	saved, err := s.ConfigurationRepository.PatchPerformanceServiceConfiguration(ctx, patch, conditions)
 	if err != nil {
-		return configurationWriteError(ctx, req.Params.IfMatch, err), nil
+		return configurationWriteError(ctx, err), nil
 	}
-	tag := versionTag(saved.Version)
-	return pm.PatchServiceConfiguration200JSONResponse{Body: saved.ToAPI(), Headers: pm.PatchServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
+	tag := versionTag(saved.Configuration.Version)
+	return pm.PatchServiceConfiguration200JSONResponse{Body: saved.ToResponse(), Headers: pm.PatchServiceConfiguration200ResponseHeaders{ETag: &tag}}, nil
 }
 
 // All management operations use the same ProblemDetails wire format.
@@ -115,14 +152,14 @@ type problem struct {
 	detail string
 }
 
-func configurationWriteError(ctx context.Context, ifMatch *string, err error) problem {
+func configurationWriteError(ctx context.Context, err error) problem {
 	switch {
-	case errors.Is(err, errInvalidIfMatch):
-		return problem{http.StatusBadRequest, errInvalidIfMatch.Error()}
+	case errors.Is(err, errInvalidIfMatch), errors.Is(err, errInvalidIfNoneMatch):
+		return problem{http.StatusBadRequest, err.Error()}
 	case errors.Is(err, repo.ErrInvalidRetentionPeriod):
 		return problem{http.StatusBadRequest, "retentionPeriod must be between 1 and 2147483647 days"}
-	case errors.Is(err, repo.ErrPreconditionFailed), ifMatch != nil && errors.Is(err, svcutils.ErrNotFound):
-		return problem{http.StatusPreconditionFailed, "If-Match does not match the current configuration ETag"}
+	case errors.Is(err, repo.ErrPreconditionFailed):
+		return problem{http.StatusPreconditionFailed, "An ETag precondition failed for the current configuration"}
 	default:
 		slog.ErrorContext(ctx, "Failed to update performance service configuration", slog.Any("error", err))
 		return problem{http.StatusInternalServerError, "Could not update performance service configuration"}
