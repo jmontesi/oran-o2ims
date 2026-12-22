@@ -89,25 +89,6 @@ func (mr *MockRepositoryMockRecorder) CreateSubscription(arg0, arg1 any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscription", reflect.TypeOf((*MockRepository)(nil).CreateSubscription), arg0, arg1)
 }
 
-// DeleteJob mocks base method.
-func (m *MockRepository) DeleteJob(ctx context.Context, id uuid.UUID, expectedVersions ...int64) error {
-	m.ctrl.T.Helper()
-	varargs := []any{ctx, id}
-	for _, a := range expectedVersions {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "DeleteJob", varargs...)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteJob indicates an expected call of DeleteJob.
-func (mr *MockRepositoryMockRecorder) DeleteJob(ctx, id any, expectedVersions ...any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, id}, expectedVersions...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJob", reflect.TypeOf((*MockRepository)(nil).DeleteJob), varargs...)
-}
-
 // DeleteReport mocks base method.
 func (m *MockRepository) DeleteReport(ctx context.Context, notificationID uuid.UUID) error {
 	m.ctrl.T.Helper()
