@@ -46,6 +46,10 @@ type Repository interface {
 	// PatchJob atomically applies a JSON Merge Patch to a consumer-created job's
 	// definition. The original patch preserves explicit nulls and omitted fields.
 	PatchJob(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.MeasurementJob, error)
+	// DeleteExpiredJobs reads the current retention period and removes expired
+	// deprecated jobs and their history in the same transaction.
+	// It returns the number deleted and whether this worker ran cleanup.
+	DeleteExpiredJobs(ctx context.Context) (int64, bool, error)
 
 	ListCollectedMeasurements(ctx context.Context, jobID uuid.UUID) ([]models.CollectedMeasurement, error)
 	// SaveCollectedMeasurement preserves the add/remove history until the job is purged.

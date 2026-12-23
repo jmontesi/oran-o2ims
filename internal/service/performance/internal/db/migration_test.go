@@ -7,11 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package db_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	migratepgx "github.com/golang-migrate/migrate/v4/database/pgx/v5"
@@ -28,6 +30,7 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/jobretention"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -179,6 +182,13 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 		g.Expect(cleared.Configuration.Extensions).To(BeNil())
 	})
 
+	t.Run("retention cleanup", func(t *testing.T) {
+		testRetentionCleanup(t, pool)
+	})
+	t.Run("retention update during cleanup", func(t *testing.T) {
+		testRetentionUpdateDuringCleanup(t, pool)
+	})
+
 	t.Run("concurrent patches preserve both keys", func(t *testing.T) {
 		g := NewWithT(t)
 		var writes errgroup.Group
@@ -235,4 +245,160 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)
 	requireDatabaseSuccess(t, err)
 	g.Expect(removed).To(BeTrue())
+}
+
+func testRetentionUpdateDuringCleanup(t *testing.T, pool *pgxpool.Pool) {
+	g := NewWithT(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	r := &repo.PerformanceRepository{Db: pool}
+	_, err := r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)}, repo.ConfigurationPreconditions{})
+	requireDatabaseSuccess(t, err)
+	job := uuid.New()
+	_, err = pool.Exec(ctx, `INSERT INTO measurement_job (id, definition, state, status, last_active_at)
+		VALUES ($1, '{}', 'DEPRECATED', 'PENDING_DELETE', now() - interval '4 days')`, job)
+	requireDatabaseSuccess(t, err)
+	defer func() {
+		_, err := pool.Exec(t.Context(), "DELETE FROM measurement_job WHERE id = $1", job)
+		requireDatabaseSuccess(t, err)
+	}()
+	_, err = pool.Exec(ctx, `INSERT INTO collected_measurement (job_id, object_type_id, definition_id, time_added, is_currently_measured)
+		VALUES ($1, gen_random_uuid(), gen_random_uuid(), ARRAY[now() - interval '5 days'], false)`, job)
+	requireDatabaseSuccess(t, err)
+
+	// Pause the DELETE after cleanup has read the three-day retention period.
+	blocker, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	defer func() { _ = blocker.Rollback(t.Context()) }()
+	_, err = blocker.Exec(ctx, "SELECT id FROM measurement_job WHERE id = $1 FOR UPDATE", job)
+	requireDatabaseSuccess(t, err)
+	worker, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	workerPID := worker.Conn().PgConn().PID()
+	cleanup := jobretention.Worker{Repository: &repo.PerformanceRepository{Db: worker}}
+	var group errgroup.Group
+	group.Go(func() error { return cleanup.RunCleanup(ctx) })
+	defer func() {
+		cancel()
+		_ = group.Wait()
+		_ = worker.Rollback(t.Context())
+	}()
+	g.Eventually(func() bool {
+		var waiting bool
+		err := blocker.QueryRow(ctx, "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", workerPID).Scan(&waiting)
+		requireDatabaseSuccess(t, err)
+		return waiting
+	}, 5*time.Second).Should(BeTrue())
+
+	// A concurrent PATCH must wait for cleanup to finish. Bound the wait in the test.
+	extend := models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(14)}
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '100ms'"); err != nil {
+			return fmt.Errorf("set lock timeout: %w", err)
+		}
+		writer := repo.PerformanceRepository{Db: tx}
+		if _, err := writer.PatchPerformanceServiceConfiguration(ctx, extend, repo.ConfigurationPreconditions{}); err != nil {
+			return fmt.Errorf("extend retention: %w", err)
+		}
+		return nil
+	})
+	requireDatabaseSuccess(t, blocker.Rollback(ctx))
+	requireDatabaseSuccess(t, group.Wait())
+	// Undo the first cleanup so we can test the reverse ordering on the same job.
+	requireDatabaseSuccess(t, worker.Rollback(ctx))
+	var lockErr *pgconn.PgError
+	g.Expect(errors.As(err, &lockErr)).To(BeTrue(), "the retention update must block during the delete")
+	g.Expect(lockErr.Code).To(Equal(pgerrcode.LockNotAvailable))
+
+	// With the update committed first, the next pass must keep the job and its history.
+	_, err = r.PatchPerformanceServiceConfiguration(ctx, extend, repo.ConfigurationPreconditions{})
+	requireDatabaseSuccess(t, err)
+	requireDatabaseSuccess(t, (&jobretention.Worker{Repository: r}).RunCleanup(ctx))
+	var remaining int
+	err = pool.QueryRow(ctx, "SELECT count(*) FROM collected_measurement WHERE job_id = $1", job).Scan(&remaining)
+	requireDatabaseSuccess(t, err)
+	g.Expect(remaining).To(Equal(1))
+}
+
+func testRetentionCleanup(t *testing.T, pool *pgxpool.Pool) {
+	g := NewWithT(t)
+	ctx := t.Context()
+	r := &repo.PerformanceRepository{Db: pool}
+	cleanup := jobretention.Worker{Repository: r}
+	// Other subtests share this isolated schema and expect an empty job table.
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
+		requireDatabaseSuccess(t, err)
+	}()
+	_, err := r.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: 7}, repo.ConfigurationPreconditions{})
+	requireDatabaseSuccess(t, err)
+
+	// Use the same transaction clock for the exact cutoff and the first cleanup.
+	tx, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `
+		INSERT INTO measurement_job (id, definition, state, status, preinstalled, last_active_at, suspension)
+		SELECT gen_random_uuid(), jsonb_build_object('name', name), state, status, preinstalled, last_active_at, suspension
+		FROM (VALUES
+			-- An immediate suspension needs no requested start time.
+			('expired', 'DEPRECATED', 'PENDING_DELETE', false, now() - interval '168 hours', NULL),
+			-- Evaluation stopped later than the requested start time.
+			('recent', 'DEPRECATED', 'PENDING_DELETE', false, now() - interval '96 hours',
+				jsonb_build_object('startTime', now() - interval '10 days')),
+			('missing', 'DEPRECATED', 'PENDING_DELETE', false, NULL,
+				jsonb_build_object('startTime', now() - interval '10 days')),
+			('active', 'ACTIVE', 'RUNNING', false, now() - interval '10 days', NULL),
+			('suspended', 'SUSPENDED', 'IDLE', false, now() - interval '10 days', NULL),
+			('preinstalled', 'DEPRECATED', 'PENDING_DELETE', true, now() - interval '10 days', NULL)
+		) AS jobs(name, state, status, preinstalled, last_active_at, suspension)`)
+	requireDatabaseSuccess(t, err)
+	_, err = tx.Exec(ctx, `
+		INSERT INTO collected_measurement (job_id, object_type_id, definition_id, time_added, is_currently_measured)
+		SELECT id, gen_random_uuid(), gen_random_uuid(), ARRAY[now() - interval '10 days'], false
+		FROM measurement_job WHERE definition->>'name' = 'expired'`)
+	requireDatabaseSuccess(t, err)
+
+	locked := &repo.PerformanceRepository{Db: tx}
+	deleted, ran, err := locked.DeleteExpiredJobs(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(ran).To(BeTrue())
+	g.Expect(deleted).To(Equal(int64(1)))
+	requireDatabaseSuccess(t, tx.Commit(ctx))
+	var history int
+	requireDatabaseSuccess(t, pool.QueryRow(ctx, "SELECT count(*) FROM collected_measurement").Scan(&history))
+	g.Expect(history).To(BeZero())
+
+	requireDatabaseSuccess(t, cleanup.RunCleanup(ctx))
+	_, err = r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)}, repo.ConfigurationPreconditions{})
+	requireDatabaseSuccess(t, err)
+
+	// The advisory lock lasts until the outer transaction ends.
+	worker, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	defer func() { _ = worker.Rollback(ctx) }()
+	deleted, ran, err = (&repo.PerformanceRepository{Db: worker}).DeleteExpiredJobs(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(ran).To(BeTrue())
+	g.Expect(deleted).To(Equal(int64(1)))
+	// Bound the wait if a regression makes the second worker block on the lock.
+	otherCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	deleted, ran, err = r.DeleteExpiredJobs(otherCtx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(ran).To(BeFalse())
+	g.Expect(deleted).To(BeZero())
+	requireDatabaseSuccess(t, worker.Rollback(ctx))
+
+	// The next pass picks up both the rolled-back job and the changed retention.
+	requireDatabaseSuccess(t, cleanup.RunCleanup(ctx))
+	var remaining []string
+	requireDatabaseSuccess(t, pool.QueryRow(ctx, "SELECT array_agg(definition->>'name') FROM measurement_job").Scan(&remaining))
+	g.Expect(remaining).To(ConsistOf("active", "suspended", "preinstalled", "missing"))
+
+	// An uncontested pass with nothing to delete still reports that it ran.
+	deleted, ran, err = r.DeleteExpiredJobs(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(ran).To(BeTrue())
+	g.Expect(deleted).To(BeZero())
 }
