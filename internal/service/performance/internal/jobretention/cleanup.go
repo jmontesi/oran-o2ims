@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-
-	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
 // CleanupInterval matches the hourly alarms cleanup.
@@ -21,8 +19,7 @@ const CleanupInterval = time.Hour
 
 // Repository provides the operations required for job retention.
 type Repository interface {
-	GetPerformanceServiceConfiguration(context.Context) (*models.PerformanceServiceConfiguration, error)
-	DeleteExpiredJobs(ctx context.Context, retentionDays int) (int64, bool, error)
+	DeleteExpiredJobs(ctx context.Context) (int64, bool, error)
 }
 
 // Worker applies the current retention policy to deprecated measurement jobs.
@@ -30,13 +27,9 @@ type Worker struct {
 	Repository Repository
 }
 
-// RunCleanup reads the saved settings on every pass so updates take effect without a restart.
+// RunCleanup runs one pass using the retention policy stored in PostgreSQL.
 func (w *Worker) RunCleanup(ctx context.Context) error {
-	config, err := w.Repository.GetPerformanceServiceConfiguration(ctx)
-	if err != nil {
-		return fmt.Errorf("read performance service configuration: %w", err)
-	}
-	deleted, ran, err := w.Repository.DeleteExpiredJobs(ctx, config.RetentionPeriod)
+	deleted, ran, err := w.Repository.DeleteExpiredJobs(ctx)
 	if err != nil {
 		return fmt.Errorf("delete expired measurement jobs: %w", err)
 	}
@@ -44,8 +37,7 @@ func (w *Worker) RunCleanup(ctx context.Context) error {
 		slog.DebugContext(ctx, "Skipped measurement job cleanup because another replica holds the lock")
 		return nil
 	}
-	slog.InfoContext(ctx, "Completed measurement job cleanup",
-		slog.Int("retentionDays", config.RetentionPeriod), slog.Int64("deleted", deleted))
+	slog.InfoContext(ctx, "Completed measurement job cleanup", slog.Int64("deleted", deleted))
 	return nil
 }
 
