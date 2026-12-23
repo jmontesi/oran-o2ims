@@ -53,6 +53,7 @@ packages:
   internal/service/performance/internal/db/models: 75
   internal/service/performance/internal/db/repo: 90
   internal/service/performance/internal/evaluator: 96
+  internal/service/performance/internal/jobretention: 100
   internal/service/performance/internal/notifier_provider: 100
   internal/service/performance/internal/pmdictionary: 96
   internal/service/performance/internal/reporter: 100

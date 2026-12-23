@@ -89,6 +89,22 @@ func (mr *MockRepositoryMockRecorder) CreateSubscription(arg0, arg1 any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscription", reflect.TypeOf((*MockRepository)(nil).CreateSubscription), arg0, arg1)
 }
 
+// DeleteExpiredJobs mocks base method.
+func (m *MockRepository) DeleteExpiredJobs(ctx context.Context) (int64, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteExpiredJobs", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// DeleteExpiredJobs indicates an expected call of DeleteExpiredJobs.
+func (mr *MockRepositoryMockRecorder) DeleteExpiredJobs(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteExpiredJobs", reflect.TypeOf((*MockRepository)(nil).DeleteExpiredJobs), ctx)
+}
+
 // DeleteJob mocks base method.
 func (m *MockRepository) DeleteJob(ctx context.Context, id uuid.UUID, expectedVersions ...int64) error {
 	m.ctrl.T.Helper()
