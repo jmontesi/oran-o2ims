@@ -39,7 +39,7 @@ func (r *PerformanceRepository) DeleteExpiredJobs(ctx context.Context) (int64, b
 		sql, args, err := psql.Select(
 			sm.Columns("retention_period"),
 			sm.From(models.PerformanceServiceConfiguration{}.TableName()),
-			sm.Where(configurationFilter(nil)),
+			sm.Where(configurationFilter(ConfigurationPreconditions{})),
 			sm.ForShare(),
 		).Build(ctx)
 		if err != nil {

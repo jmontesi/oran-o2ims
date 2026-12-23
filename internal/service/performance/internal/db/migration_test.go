@@ -252,7 +252,7 @@ func testRetentionUpdateDuringCleanup(t *testing.T, pool *pgxpool.Pool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	r := &repo.PerformanceRepository{Db: pool}
-	_, err := r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)})
+	_, err := r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)}, repo.ConfigurationPreconditions{})
 	requireDatabaseSuccess(t, err)
 	job := uuid.New()
 	_, err = pool.Exec(ctx, `INSERT INTO measurement_job (id, definition, state, status, last_active_at)
@@ -297,7 +297,7 @@ func testRetentionUpdateDuringCleanup(t *testing.T, pool *pgxpool.Pool) {
 			return fmt.Errorf("set lock timeout: %w", err)
 		}
 		writer := repo.PerformanceRepository{Db: tx}
-		if _, err := writer.PatchPerformanceServiceConfiguration(ctx, extend); err != nil {
+		if _, err := writer.PatchPerformanceServiceConfiguration(ctx, extend, repo.ConfigurationPreconditions{}); err != nil {
 			return fmt.Errorf("extend retention: %w", err)
 		}
 		return nil
@@ -311,7 +311,7 @@ func testRetentionUpdateDuringCleanup(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(lockErr.Code).To(Equal(pgerrcode.LockNotAvailable))
 
 	// With the update committed first, the next pass must keep the job and its history.
-	_, err = r.PatchPerformanceServiceConfiguration(ctx, extend)
+	_, err = r.PatchPerformanceServiceConfiguration(ctx, extend, repo.ConfigurationPreconditions{})
 	requireDatabaseSuccess(t, err)
 	requireDatabaseSuccess(t, (&jobretention.Worker{Repository: r}).RunCleanup(ctx))
 	var remaining int
@@ -330,7 +330,7 @@ func testRetentionCleanup(t *testing.T, pool *pgxpool.Pool) {
 		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
 		requireDatabaseSuccess(t, err)
 	}()
-	_, err := r.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: 7})
+	_, err := r.ReplacePerformanceServiceConfiguration(ctx, models.PerformanceServiceConfiguration{RetentionPeriod: 7}, repo.ConfigurationPreconditions{})
 	requireDatabaseSuccess(t, err)
 
 	// Use the same transaction clock for the exact cutoff and the first cleanup.
@@ -370,7 +370,7 @@ func testRetentionCleanup(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(history).To(BeZero())
 
 	requireDatabaseSuccess(t, cleanup.RunCleanup(ctx))
-	_, err = r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)})
+	_, err = r.PatchPerformanceServiceConfiguration(ctx, models.PerformanceServiceConfigurationPatch{RetentionPeriod: new(3)}, repo.ConfigurationPreconditions{})
 	requireDatabaseSuccess(t, err)
 
 	// The advisory lock lasts until the outer transaction ends.
