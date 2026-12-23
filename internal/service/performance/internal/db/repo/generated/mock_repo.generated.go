@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	models "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
+	repo "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -57,41 +58,31 @@ func (mr *MockPerformanceServiceConfigurationRepositoryMockRecorder) GetPerforma
 }
 
 // PatchPerformanceServiceConfiguration mocks base method.
-func (m *MockPerformanceServiceConfigurationRepository) PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
+func (m *MockPerformanceServiceConfigurationRepository) PatchPerformanceServiceConfiguration(ctx context.Context, patch models.PerformanceServiceConfigurationPatch, conditions repo.ConfigurationPreconditions) (*models.ConfigurationPatchResult, error) {
 	m.ctrl.T.Helper()
-	varargs := []any{ctx, patch}
-	for _, a := range expectedVersions {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "PatchPerformanceServiceConfiguration", varargs...)
-	ret0, _ := ret[0].(*models.PerformanceServiceConfiguration)
+	ret := m.ctrl.Call(m, "PatchPerformanceServiceConfiguration", ctx, patch, conditions)
+	ret0, _ := ret[0].(*models.ConfigurationPatchResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // PatchPerformanceServiceConfiguration indicates an expected call of PatchPerformanceServiceConfiguration.
-func (mr *MockPerformanceServiceConfigurationRepositoryMockRecorder) PatchPerformanceServiceConfiguration(ctx, patch any, expectedVersions ...any) *gomock.Call {
+func (mr *MockPerformanceServiceConfigurationRepositoryMockRecorder) PatchPerformanceServiceConfiguration(ctx, patch, conditions any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, patch}, expectedVersions...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchPerformanceServiceConfiguration", reflect.TypeOf((*MockPerformanceServiceConfigurationRepository)(nil).PatchPerformanceServiceConfiguration), varargs...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchPerformanceServiceConfiguration", reflect.TypeOf((*MockPerformanceServiceConfigurationRepository)(nil).PatchPerformanceServiceConfiguration), ctx, patch, conditions)
 }
 
 // ReplacePerformanceServiceConfiguration mocks base method.
-func (m *MockPerformanceServiceConfigurationRepository) ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, expectedVersions ...int64) (*models.PerformanceServiceConfiguration, error) {
+func (m *MockPerformanceServiceConfigurationRepository) ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, conditions repo.ConfigurationPreconditions) (*models.PerformanceServiceConfiguration, error) {
 	m.ctrl.T.Helper()
-	varargs := []any{ctx, config}
-	for _, a := range expectedVersions {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "ReplacePerformanceServiceConfiguration", varargs...)
+	ret := m.ctrl.Call(m, "ReplacePerformanceServiceConfiguration", ctx, config, conditions)
 	ret0, _ := ret[0].(*models.PerformanceServiceConfiguration)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ReplacePerformanceServiceConfiguration indicates an expected call of ReplacePerformanceServiceConfiguration.
-func (mr *MockPerformanceServiceConfigurationRepositoryMockRecorder) ReplacePerformanceServiceConfiguration(ctx, config any, expectedVersions ...any) *gomock.Call {
+func (mr *MockPerformanceServiceConfigurationRepositoryMockRecorder) ReplacePerformanceServiceConfiguration(ctx, config, conditions any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, config}, expectedVersions...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplacePerformanceServiceConfiguration", reflect.TypeOf((*MockPerformanceServiceConfigurationRepository)(nil).ReplacePerformanceServiceConfiguration), varargs...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplacePerformanceServiceConfiguration", reflect.TypeOf((*MockPerformanceServiceConfigurationRepository)(nil).ReplacePerformanceServiceConfiguration), ctx, config, conditions)
 }

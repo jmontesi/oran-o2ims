@@ -45,13 +45,14 @@ type PerformanceServerConfig struct {
 }
 
 type PerformanceServer struct {
-	Config *PerformanceServerConfig
+	Config                  *PerformanceServerConfig
+	ConfigurationRepository repo.PerformanceServiceConfigurationRepository
 }
 
 var _ pm.StrictServerInterface = (*PerformanceServer)(nil)
 
 func NewPerformanceServer(config *PerformanceServerConfig) *PerformanceServer {
-	return &PerformanceServer{Config: config}
+	return &PerformanceServer{Config: config, ConfigurationRepository: config.Repository}
 }
 
 // Register installs the generated strict routes with the shared service middleware.
@@ -106,18 +107,6 @@ func (s *PerformanceServer) ResumeMeasurementJob(context.Context, pm.ResumeMeasu
 
 func (s *PerformanceServer) SuspendMeasurementJob(context.Context, pm.SuspendMeasurementJobRequestObject) (pm.SuspendMeasurementJobResponseObject, error) {
 	return pm.SuspendMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) GetServiceConfiguration(context.Context, pm.GetServiceConfigurationRequestObject) (pm.GetServiceConfigurationResponseObject, error) {
-	return pm.GetServiceConfiguration501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) PatchServiceConfiguration(context.Context, pm.PatchServiceConfigurationRequestObject) (pm.PatchServiceConfigurationResponseObject, error) {
-	return pm.PatchServiceConfiguration501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) PutServiceConfiguration(context.Context, pm.PutServiceConfigurationRequestObject) (pm.PutServiceConfigurationResponseObject, error) {
-	return pm.PutServiceConfiguration501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
 }
 
 func (s *PerformanceServer) ListSubscriptions(context.Context, pm.ListSubscriptionsRequestObject) (pm.ListSubscriptionsResponseObject, error) {

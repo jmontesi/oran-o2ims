@@ -9,15 +9,20 @@ package performance
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"k8s.io/client-go/dynamic"
 	kubeconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
 
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
+	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
+	"github.com/openshift-kni/oran-o2ims/internal/service/common/db"
 	commonserver "github.com/openshift-kni/oran-o2ims/internal/service/common/server"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/api"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig"
 )
 
@@ -48,6 +53,28 @@ func Serve(config *api.PerformanceServerConfig) error {
 		ServiceName: constants.PerformanceServerCmd, Swagger: swagger, Version: api.CurrentVersion,
 		BaseURL: constants.O2IMSPerformanceBaseURL, APIPath: constants.O2IMSPerformanceAPIPath,
 		Common: &config.CommonServerConfig, Register: server.Register,
+	}
+	if server.ConfigurationRepository == nil {
+		var pool *pgxpool.Pool
+		cfg.Setup = func(ctx context.Context) error {
+			password, ok := os.LookupEnv(ctlrutils.PerformancePasswordEnvName)
+			if !ok {
+				return fmt.Errorf("missing %s environment variable", ctlrutils.PerformancePasswordEnvName)
+			}
+			settings := db.GetPgConfig(ctlrutils.InventoryPerformance, password, ctlrutils.InventoryPerformance)
+			connected, err := db.NewPgxPool(ctx, settings)
+			if err != nil {
+				return fmt.Errorf("connect to performance database: %w", err)
+			}
+			pool = connected
+			server.ConfigurationRepository = &repo.PerformanceRepository{Db: pool}
+			return nil
+		}
+		cfg.Teardown = func() {
+			if pool != nil {
+				pool.Close()
+			}
+		}
 	}
 	if config.Reporter != nil {
 		cfg.Background = config.Reporter.Start
