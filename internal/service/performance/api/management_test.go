@@ -81,7 +81,7 @@ func newRouter(t *testing.T, c *api.PerformanceServerConfig, extra ...middleware
 	return commonserver.WrapHandler(mux, api.CurrentVersion, constants.O2IMSPerformanceBaseURL, constants.O2IMSPerformanceAPIPath)
 }
 
-func config(store repo.Repository) *api.PerformanceServerConfig {
+func config(store repo.ManagementRepository) *api.PerformanceServerConfig {
 	return &api.PerformanceServerConfig{Repository: store, Catalog: testCatalog{}, Resolver: testScope{},
 		CollectionInterval: func(context.Context) (time.Duration, error) { return 90 * time.Second, nil },
 		ValidateCallback: func(_ context.Context, callback string) error {
@@ -137,7 +137,8 @@ func samePatch(raw string) gomock.Matcher {
 
 func TestJobHTTP(t *testing.T) {
 	store := mockrepo.NewMockRepository(gomock.NewController(t))
-	h := newRouter(t, config(store))
+	// Expose only the operations used by the management API.
+	h := newRouter(t, config(struct{ repo.ManagementRepository }{store}))
 	job := jobFixture()
 	path := jobs + "/" + job.ID.String()
 	anyArg := gomock.Any()

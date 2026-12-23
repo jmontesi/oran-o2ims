@@ -40,7 +40,7 @@ type PerformanceServerConfig struct {
 	Query              serviceconfig.Config
 	CollectionInterval func(context.Context) (time.Duration, error)
 	GlobalCloudID      string
-	Repository         repo.Repository
+	Repository         repo.ManagementRepository
 	Catalog            pmdictionary.Catalog
 	Types              pmdictionary.TypeLister
 	ValidateCallback   func(context.Context, string) error

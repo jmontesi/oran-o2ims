@@ -27,7 +27,7 @@ import (
 )
 
 type Service struct {
-	Repository         repo.Repository
+	Repository         repo.ManagementRepository
 	Catalog            pmdictionary.Catalog
 	Types              pmdictionary.TypeLister
 	Resolver           resolver.ScopeResolver

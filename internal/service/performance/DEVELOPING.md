@@ -23,7 +23,7 @@ return metadata and measurement membership history. Sample values belong to
 subscription reports. Both lists filter before paging and field selection.
 Follow the returned Link to continue the same query.
 
-Consumer job lifecycle and subscription CRUD use the injected `repo.Repository`.
+Consumer job lifecycle and subscription CRUD use `repo.ManagementRepository`.
 Until the PostgreSQL implementation provides that interface, the deployed
 service exposes catalog jobs and configuration. Operations requiring the
 missing store return 503. The API persists suspension windows through the

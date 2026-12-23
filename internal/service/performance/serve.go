@@ -79,9 +79,8 @@ func Serve(config *api.PerformanceServerConfig) error {
 		}
 		pool = connected
 		server.ConfigurationRepository = &repo.PerformanceRepository{Db: pool}
-		// Enable the remaining operations when the concrete store implements
-		// the job and subscription repository contract.
-		server.Repository, _ = server.ConfigurationRepository.(repo.Repository)
+		// Enable management operations as soon as the store supports their contract.
+		server.Repository, _ = server.ConfigurationRepository.(repo.ManagementRepository)
 		return nil
 	}
 	cfg.Teardown = func() {
