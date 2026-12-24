@@ -25,6 +25,11 @@ func testCollectedMeasurements(t *testing.T, pool *pgxpool.Pool) {
 	g := NewWithT(t)
 	ctx := t.Context()
 	r := &repo.PerformanceRepository{Db: pool}
+	// Other subtests share this isolated schema and expect an empty job table.
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
+		requireDatabaseSuccess(t, err)
+	}()
 	job, otherJob := uuid.New(), uuid.New()
 	_, err := pool.Exec(ctx, `INSERT INTO measurement_job (id, definition, state, status)
 		VALUES ($1,'{}','ACTIVE','RUNNING'), ($2,'{}','ACTIVE','RUNNING')`, job, otherJob)
