@@ -154,6 +154,12 @@ func (e *Engine) evaluateDefinition(ctx context.Context, req Request, scope reso
 		result.Rejections = append(result.Rejections, Rejection{DefinitionID: id, Code: CodeUnknownDefinition, Detail: "no such definition in the catalog"})
 		return
 	}
+	if m.Disabled != "" {
+		// A disabled mapping must not be evaluated, so report it before scope
+		// checks that would misclassify it as a health failure.
+		result.reject(m, CodeDisabled, fmt.Sprintf("%s: %s", resolver.ErrDisabled, m.Disabled))
+		return
+	}
 
 	matchers, err := scope.Matchers(m)
 	if err != nil {

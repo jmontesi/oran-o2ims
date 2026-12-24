@@ -136,6 +136,12 @@ func (e *RangeEvaluator) evaluateQuery(ctx context.Context, q thanos.Query, w th
 		miss(CodeUnknownDefinition, "no such definition in the catalog")
 		return o
 	}
+	if m.Disabled != "" {
+		// A disabled mapping must not be evaluated. Check it before target
+		// identity so it is never misreported as missing coverage.
+		miss(CodeDisabled, fmt.Sprintf("%s: %s", resolver.ErrDisabled, m.Disabled))
+		return o
+	}
 	if !identifiesNode(q.Target) {
 		// Without a node matcher every node target would issue the same query
 		// and accept every node's series: report it rather than misattribute.
@@ -198,28 +204,44 @@ func coverage(w thanos.Window, b pmdictionary.SourceBinding, collecting string) 
 }
 
 // missingSteps returns one Missing per evaluation step in [start, end] at step
-// that produced no attributed sample. The reason is the step's dropped code
-// when it returned samples that were rejected, and DATA_UNAVAILABLE when
-// Thanos returned nothing for it, so each gap keeps its evaluation time.
+// that produced no attributed sample for an expected dimension. Expected
+// dimensions are those observed anywhere in the window: a dimension that stops
+// reporting is a gap even when sibling dimensions cover the step, so one
+// series cannot mask another's missing coverage. The reason is the step's
+// dropped code when it returned samples that were rejected, and
+// DATA_UNAVAILABLE when Thanos returned nothing for it, so each gap keeps its
+// evaluation time.
 func missingSteps(t resolver.Target, id uuid.UUID, start, end time.Time, step time.Duration,
 	produced []thanos.EvaluatedSample, dropped map[int64]Code) []thanos.Missing {
-	present := map[int64]bool{}
+	expected := map[string]map[string]string{}
+	present := map[int64]map[string]bool{}
 	for _, s := range produced {
-		present[s.EvaluationTime.UnixMilli()] = true
+		k := labelString(s.Dimensions)
+		expected[k] = s.Dimensions
+		at := s.EvaluationTime.UnixMilli()
+		if present[at] == nil {
+			present[at] = map[string]bool{}
+		}
+		present[at][k] = true
 	}
+	dimensions := slices.Sorted(maps.Keys(expected))
 	var gaps []thanos.Missing
 	for at := start; !at.After(end); at = at.Add(step) {
-		if present[at.UnixMilli()] {
-			continue
+		ms := at.UnixMilli()
+		reason := cmp.Or(dropped[ms], CodeDataUnavailable)
+		for _, k := range dimensions {
+			if present[ms][k] {
+				continue
+			}
+			missingAt := at
+			gaps = append(gaps, thanos.Missing{
+				Object:         t.Object,
+				DefinitionID:   &id,
+				EvaluationTime: &missingAt,
+				Dimensions:     expected[k],
+				Reason:         string(reason),
+			})
 		}
-		reason := cmp.Or(dropped[at.UnixMilli()], CodeDataUnavailable)
-		missingAt := at
-		gaps = append(gaps, thanos.Missing{
-			Object:         t.Object,
-			DefinitionID:   &id,
-			EvaluationTime: &missingAt,
-			Reason:         string(reason),
-		})
 	}
 	return gaps
 }
