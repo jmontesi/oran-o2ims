@@ -370,6 +370,38 @@ var _ = Describe("RangeEvaluator", func() {
 			Expect(querier.calls).To(HaveLen(1))
 		})
 
+		It("reports a disabled cluster-only recipe before the node identity check", func() {
+			m, ok := ev.Catalog.ByID(crDef.String())
+			Expect(ok).To(BeTrue())
+			m.Disabled = "superseded"
+			q := thanos.Query{
+				Target:   target(pmdictionary.ClassClusterResource, "spoke-1", map[string]string{"cluster": "spoke-1"}),
+				Entry:    entry(crDef),
+				Bindings: bind("spoke-1", map[string]string{"job": "uwl"}),
+			}
+			res, err := ev.Evaluate(ctx, []thanos.Query{q}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(querier.calls).To(BeEmpty(), "a disabled recipe must not be queried")
+			Expect(reasons(res)).To(Equal([]string{string(CodeDisabled)}))
+			Expect(res.Health).To(Equal(thanos.Degraded), "nothing ran, but a disabled mapping is not a health failure")
+		})
+
+		It("stays running when a disabled cluster-only recipe accompanies a healthy one", func() {
+			m, ok := ev.Catalog.ByID(crDef.String())
+			Expect(ok).To(BeTrue())
+			m.Disabled = "superseded"
+			disabled := thanos.Query{
+				Target:   target(pmdictionary.ClassClusterResource, "spoke-1", map[string]string{"cluster": "spoke-1"}),
+				Entry:    entry(crDef),
+				Bindings: bind("spoke-1", map[string]string{"job": "uwl"}),
+			}
+			res, err := ev.Evaluate(ctx, []thanos.Query{ncQuery(), disabled}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(querier.calls).To(HaveLen(1), "only the healthy recipe is queried")
+			Expect(reasons(res)).To(Equal([]string{string(CodeDisabled)}))
+			Expect(res.Health).To(Equal(thanos.Running))
+		})
+
 		It("keeps the usable steps and reports an ambiguous one", func() {
 			labels := map[string]string{"cluster": "spoke-1"}
 			dup := matrix(map[string]string{"cluster": "spoke-1", "instance": "b"}, 9)
@@ -515,6 +547,30 @@ var _ = Describe("RangeEvaluator", func() {
 			}
 			Expect(volumes).To(HaveKey("a"))
 			Expect(volumes).To(HaveKey("b"))
+		})
+
+		It("reports a missing step for one dimension even when another reports it", func() {
+			m, ok := ev.Catalog.ByID(crDef.String())
+			Expect(ok).To(BeTrue())
+			m.DimensionLabels = []string{"persistentvolumeclaim"}
+			volA := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", "persistentvolumeclaim": "a"}
+			volB := map[string]string{"cluster": "spoke-1", "node": "n1", "job": "uwl", "persistentvolumeclaim": "b"}
+			querier.results[rangeCR] = thanos.RangeResult{Series: []thanos.Matrix{
+				matrix(volA, 40, 41, 42),
+				{Labels: volB, Points: []thanos.Sample{
+					{Labels: volB, Value: 50, Timestamp: time.Unix(1000, 0)},
+					{Labels: volB, Value: 52, Timestamp: time.Unix(1600, 0)},
+				}},
+			}}
+			res, err := ev.Evaluate(ctx, []thanos.Query{crQuery()}, window)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Samples).To(HaveLen(5))
+			Expect(res.Unavailable).To(HaveLen(1), "volume b's missing middle step is not masked by volume a")
+			Expect(res.Unavailable[0].EvaluationTime).ToNot(BeNil())
+			Expect(*res.Unavailable[0].EvaluationTime).To(Equal(time.Unix(1300, 0)))
+			Expect(res.Unavailable[0].Dimensions).To(Equal(map[string]string{"persistentvolumeclaim": "b"}))
+			Expect(res.Unavailable[0].Reason).To(Equal(string(CodeDataUnavailable)))
+			Expect(res.Health).To(Equal(thanos.Degraded))
 		})
 
 		It("accepts a short node name for an FQDN target", func() {

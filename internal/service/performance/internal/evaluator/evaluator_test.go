@@ -137,6 +137,22 @@ var _ = Describe("Engine", func() {
 		Expect(res.Rejections).To(ContainElement(HaveField("Code", CodeDisabled)))
 	})
 
+	It("reports a disabled mapping before scope checks that would misclassify it", func() {
+		e := testEngine(thanos.Fixture{})
+		d3, ok := e.Catalog.ByID("d3")
+		Expect(ok).To(BeTrue())
+		d3.Disabled = "disabled in this test"
+
+		// A NodeCluster scope has no physical servers. Without the disabled
+		// check the resource-class recipe would fail scope matching as
+		// EMPTY_SCOPE and fail the job.
+		res, err := e.Evaluate(context.Background(), nodeClusterRequest("d3"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.Status).To(Equal(StatusDegraded))
+		Expect(res.Rejections).To(HaveLen(1))
+		Expect(res.Rejections).To(ContainElement(HaveField("Code", CodeDisabled)))
+	})
+
 	It("evaluates a physical-server measure through the Resource scope", func() {
 		res, err := testEngine(thanos.Fixture{queryD3: []byte(bodyD3)}).Evaluate(context.Background(), resourceRequest("d3"))
 		Expect(err).ToNot(HaveOccurred())
