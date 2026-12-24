@@ -54,6 +54,27 @@ var _ = Describe("ResponseFilter", func() {
 		handler = ResponseFilter(adapter)(next)
 	})
 
+	It("forwards an empty 204 without attempting a body write", func() {
+		underlying := httptest.NewRecorder()
+		wrapped := ErrorJsonifier()(ResponseFilter(adapter)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})))
+		wrapped.ServeHTTP(underlying, req)
+		Expect(underlying.Code).To(Equal(http.StatusNoContent))
+		Expect(underlying.Body.Len()).To(BeZero())
+	})
+
+	It("preserves projections when the handler filtered before paging", func() {
+		req.URL.RawQuery = "filter=(eq,name,hello);(eq,value,1)"
+		projected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			Expect(r.URL.Query().Get("filter")).To(Equal("(eq,name,hello);(eq,value,1)"))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`[{"id":1}]`))
+		})
+		FilterInHandler(ResponseFilter(adapter)(projected)).ServeHTTP(recorder, req)
+		Expect(recorder.Body.String()).To(MatchJSON(`[{"id":1}]`))
+	})
+
 	It("should process the list request and respond correctly", func() {
 		req.URL.RawQuery = testFilterParams
 		handler.ServeHTTP(recorder, req)

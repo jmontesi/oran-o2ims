@@ -17,7 +17,17 @@ Send it in `If-Match` to make a write conditional. Use `If-None-Match`
 to allow a write only when none of its tags match. A failed precondition
 returns 412. PATCH returns the resulting values of changed attributes
 and preserves the ETag for a no-op.
-Job and subscription operations validate requests and return HTTP 501.
+
+The management API resolves preinstalled jobs per inventory type. Job reads
+return metadata and measurement membership history. Sample values belong to
+subscription reports. Both lists filter before paging and field selection.
+Follow the returned Link to continue the same query.
+
+Consumer job lifecycle and subscription CRUD use `repo.ManagementRepository`.
+Until the PostgreSQL implementation provides that interface, the deployed
+service exposes catalog jobs and configuration. Operations requiring the
+missing store return 503. The API persists suspension windows through the
+repository. The reporter applies scheduled changes and handles delivery.
 
 ## Workstreams
 
@@ -37,13 +47,13 @@ Job and subscription operations validate requests and return HTTP 501.
   them for node cluster and cluster resource types. Each also exposes a
   by-ID read for dictionaries in its own layer. The discovery routes currently
   return 501. The draft dictionaries shipped with the proposal need validation.
-  The concrete layer is ported but not yet wired to the interfaces above:
+  The performance service constructs the live catalog and inventory clients:
   `pmdictionary.Store` loads the embedded catalog and reviewed overrides,
   `resolver.Resolver` bounds queries to a scope and attributes returned series
   to inventory objects, `thanos.Client` and `thanosmock` run PromQL over HTTP,
-  and `evaluator.Engine` runs one render, query, validate and project pass.
-- **Job lifecycle and reporting.** P3 implements lifecycle and configuration
-  writes. Read the MCO interval directly on job changes and evaluation ticks
+  and `evaluator.RangeEvaluator` evaluates time ranges.
+- **Job lifecycle and reporting.** The API checks the MCO interval at admission.
+  Read it again on evaluation ticks
   using the injected `PerformanceServerConfig.CollectionInterval` function.
   Reject sub-floor requests and clamp existing jobs if the floor rises.
   For each recipe, group expected targets by collecting cluster, verified source

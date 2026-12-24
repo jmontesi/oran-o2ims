@@ -2386,6 +2386,24 @@ spec:
           verbs:
           - get
         - apiGroups:
+          - ""
+          resourceNames:
+          - oran-o2ims-performance-server
+          resources:
+          - serviceaccounts/token
+          verbs:
+          - create
+        - nonResourceURLs:
+          - /O2ims_infrastructureCluster/v1/nodeClusterTypes
+          - /O2ims_infrastructureCluster/v1/nodeClusters
+          - /O2ims_infrastructureCluster/v1/clusterResourceTypes
+          - /O2ims_infrastructureCluster/v1/clusterResources
+          - /O2ims_infrastructureInventory/v2/resourceTypes
+          - /O2ims_infrastructureInventory/v2/resourcePools
+          - /O2ims_infrastructureInventory/v2/resourcePools/*
+          verbs:
+          - get
+        - apiGroups:
           - authentication.k8s.io
           resources:
           - tokenreviews

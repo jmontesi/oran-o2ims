@@ -55,24 +55,12 @@ func TestPerformanceRoutes(t *testing.T) {
 	}{
 		{"GET", "/api_versions", "", 200},
 		{"GET", "/v2/api_versions", "", 200},
-		{"GET", "/v2/measurementJobs?filter=(eq,state,ACTIVE)&nextpage_opaque_marker=p2", "", 501},
-		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath, `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"memoryUsed"}}`, 501},
-		{"GET", constants.APIVersionV2 + constants.MeasurementJobsPath + id, "", 501},
-		{"PATCH", constants.APIVersionV2 + constants.MeasurementJobsPath + id, `{"collectionInterval":600}`, 501},
-		{"DELETE", constants.APIVersionV2 + constants.MeasurementJobsPath + id, "", 501},
-		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath + id + "/suspend", "", 501},
-		{"POST", constants.APIVersionV2 + constants.MeasurementJobsPath + id + "/resume", "", 501},
-		{"GET", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, "", 501},
-		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, sub, 501},
 		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, stream, 400},
 		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(sub, "NOTIFICATION", "FILE", 1), 400},
 		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{"reportDeliveryMechanism":"FILE"}`, 400},
 		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{"reportDeliveryMechanism":"STREAM"}`, 400},
 		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(sub, "NOTIFICATION", "STREAM", 1), 400},
 		{"POST", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath, strings.Replace(stream, "STREAM", "NOTIFICATION", 1), 400},
-		{"GET", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, "", 501},
-		{"PATCH", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, `{}`, 501},
-		{"DELETE", constants.APIVersionV2 + constants.PerformanceSubscriptionsPath + id, "", 501},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, constants.O2IMSPerformanceAPIPath+tc.path, strings.NewReader(tc.body))

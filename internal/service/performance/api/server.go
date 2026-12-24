@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
+	"k8s.io/apimachinery/pkg/util/runtime"
+
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	commonapi "github.com/openshift-kni/oran-o2ims/internal/service/common/api"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/api/middleware"
@@ -18,6 +21,7 @@ import (
 	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/management"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/pmdictionary"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/reporter"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/resolver"
@@ -31,28 +35,34 @@ const CurrentVersion = "2.3.0"
 const DefaultRetentionPeriod = 7
 
 // PerformanceServerConfig supplies the collaborators for each workstream.
-// During scaffolding, unimplemented operations need no external connections.
 type PerformanceServerConfig struct {
 	svcutils.CommonServerConfig
 	Query              serviceconfig.Config
 	CollectionInterval func(context.Context) (time.Duration, error)
 	GlobalCloudID      string
-	Repository         repo.Repository
+	Repository         repo.ManagementRepository
 	Catalog            pmdictionary.Catalog
+	Types              pmdictionary.TypeLister
+	ValidateCallback   func(context.Context, string) error
 	Resolver           resolver.ScopeResolver
 	Evaluator          thanos.Evaluator
 	Reporter           reporter.Reporter
 }
 
 type PerformanceServer struct {
-	Config                  *PerformanceServerConfig
+	Config *PerformanceServerConfig
+	management.Service
+	schemas                 openapi3.Schemas
 	ConfigurationRepository repo.PerformanceServiceConfigurationRepository
 }
 
 var _ pm.StrictServerInterface = (*PerformanceServer)(nil)
 
 func NewPerformanceServer(config *PerformanceServerConfig) *PerformanceServer {
-	return &PerformanceServer{Config: config, ConfigurationRepository: config.Repository}
+	return &PerformanceServer{Config: config, ConfigurationRepository: config.Repository, Service: management.Service{
+		Repository: config.Repository, Catalog: config.Catalog, Types: config.Types, Resolver: config.Resolver,
+		CollectionInterval: config.CollectionInterval, Reporter: config.Reporter, ValidateCallback: config.ValidateCallback,
+	}}
 }
 
 // Register installs the generated strict routes with the shared service middleware.
@@ -62,11 +72,16 @@ func (s *PerformanceServer) Register(mux *http.ServeMux, mws []middleware.Middle
 		RequestErrorHandlerFunc:  middleware.GetOranReqErrFunc(),
 		ResponseErrorHandlerFunc: middleware.GetOranRespErrFunc(),
 	})
-	pm.HandlerWithOptions(strict, pm.StdHTTPServerOptions{
-		BaseRouter:       mux,
+	spec, err := pm.GetSwagger()
+	runtime.Must(err)
+	s.schemas = spec.Components.Schemas
+	routes := pm.HandlerWithOptions(strict, pm.StdHTTPServerOptions{
 		Middlewares:      commonserver.HandlerFuncs[pm.MiddlewareFunc](mws),
 		ErrorHandlerFunc: middleware.GetOranReqErrFunc(),
 	})
+	mux.Handle(constants.O2IMSPerformanceAPIPath+"/", routes)
+	mux.Handle("GET "+constants.O2IMSPerformanceBaseURL+constants.MeasurementJobsPath, middleware.FilterInHandler(routes))
+	mux.Handle("GET "+constants.O2IMSPerformanceBaseURL+constants.PerformanceSubscriptionsPath, middleware.FilterInHandler(routes))
 }
 
 func (s *PerformanceServer) GetAllVersions(context.Context, pm.GetAllVersionsRequestObject) (pm.GetAllVersionsResponseObject, error) {
@@ -75,56 +90,4 @@ func (s *PerformanceServer) GetAllVersions(context.Context, pm.GetAllVersionsReq
 
 func (s *PerformanceServer) GetMinorVersions(context.Context, pm.GetMinorVersionsRequestObject) (pm.GetMinorVersionsResponseObject, error) {
 	return pm.GetMinorVersions200JSONResponse(commonapi.Versions(CurrentVersion, constants.O2IMSPerformanceBaseURL+"/")), nil
-}
-
-func notImplemented() pm.Error501ApplicationProblemPlusJSONResponse {
-	return pm.Error501ApplicationProblemPlusJSONResponse{Status: http.StatusNotImplemented, Detail: "This operation is not implemented in the performance-server PoC."}
-}
-
-func (s *PerformanceServer) ListMeasurementJobs(context.Context, pm.ListMeasurementJobsRequestObject) (pm.ListMeasurementJobsResponseObject, error) {
-	return pm.ListMeasurementJobs501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) CreateMeasurementJob(context.Context, pm.CreateMeasurementJobRequestObject) (pm.CreateMeasurementJobResponseObject, error) {
-	return pm.CreateMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) DeleteMeasurementJob(context.Context, pm.DeleteMeasurementJobRequestObject) (pm.DeleteMeasurementJobResponseObject, error) {
-	return pm.DeleteMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) GetMeasurementJob(context.Context, pm.GetMeasurementJobRequestObject) (pm.GetMeasurementJobResponseObject, error) {
-	return pm.GetMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) PatchMeasurementJob(context.Context, pm.PatchMeasurementJobRequestObject) (pm.PatchMeasurementJobResponseObject, error) {
-	return pm.PatchMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) ResumeMeasurementJob(context.Context, pm.ResumeMeasurementJobRequestObject) (pm.ResumeMeasurementJobResponseObject, error) {
-	return pm.ResumeMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) SuspendMeasurementJob(context.Context, pm.SuspendMeasurementJobRequestObject) (pm.SuspendMeasurementJobResponseObject, error) {
-	return pm.SuspendMeasurementJob501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) ListSubscriptions(context.Context, pm.ListSubscriptionsRequestObject) (pm.ListSubscriptionsResponseObject, error) {
-	return pm.ListSubscriptions501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) CreateSubscription(context.Context, pm.CreateSubscriptionRequestObject) (pm.CreateSubscriptionResponseObject, error) {
-	return pm.CreateSubscription501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) DeleteSubscription(context.Context, pm.DeleteSubscriptionRequestObject) (pm.DeleteSubscriptionResponseObject, error) {
-	return pm.DeleteSubscription501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) GetSubscription(context.Context, pm.GetSubscriptionRequestObject) (pm.GetSubscriptionResponseObject, error) {
-	return pm.GetSubscription501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
-}
-
-func (s *PerformanceServer) PatchSubscription(context.Context, pm.PatchSubscriptionRequestObject) (pm.PatchSubscriptionResponseObject, error) {
-	return pm.PatchSubscription501ApplicationProblemPlusJSONResponse{Error501ApplicationProblemPlusJSONResponse: notImplemented()}, nil
 }

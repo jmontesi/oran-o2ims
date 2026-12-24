@@ -197,10 +197,10 @@ type MeasurementJob struct {
 	CollectedMeasurements *[]CollectedMeasurement `json:"collectedMeasurements,omitempty"`
 
 	// CollectionInterval Evaluation step in seconds, bounded below by the effective ACM collection interval.
-	CollectionInterval       int                 `json:"collectionInterval"`
-	ConsumerPerformanceJobId *string             `json:"consumerPerformanceJobId,omitempty"`
-	Extensions               *map[string]any     `json:"extensions,omitempty"`
-	MeasuredResources        *[]MeasuredResource `json:"measuredResources,omitempty"`
+	CollectionInterval       int                       `json:"collectionInterval"`
+	ConsumerPerformanceJobId *string                   `json:"consumerPerformanceJobId,omitempty"`
+	Extensions               *serviceconfig.Extensions `json:"extensions,omitempty"`
+	MeasuredResources        *[]MeasuredResource       `json:"measuredResources,omitempty"`
 
 	// MeasurementSelectionCriteria Dictionary selectors such as measurementGroup and measurementName.
 	MeasurementSelectionCriteria MeasurementSelectionCriteria `json:"measurementSelectionCriteria"`
@@ -217,9 +217,9 @@ type MeasurementJob struct {
 // MeasurementJobRequest defines model for MeasurementJobRequest.
 type MeasurementJobRequest struct {
 	// CollectionInterval Evaluation step in seconds, bounded below by the effective ACM collection interval.
-	CollectionInterval       int             `json:"collectionInterval"`
-	ConsumerPerformanceJobId *string         `json:"consumerPerformanceJobId,omitempty"`
-	Extensions               *map[string]any `json:"extensions,omitempty"`
+	CollectionInterval       int                       `json:"collectionInterval"`
+	ConsumerPerformanceJobId *string                   `json:"consumerPerformanceJobId,omitempty"`
+	Extensions               *serviceconfig.Extensions `json:"extensions,omitempty"`
 
 	// MeasurementSelectionCriteria Dictionary selectors such as measurementGroup and measurementName.
 	MeasurementSelectionCriteria MeasurementSelectionCriteria `json:"measurementSelectionCriteria"`
@@ -235,18 +235,7 @@ type MeasurementJobSuspendRequest struct {
 }
 
 // MeasurementJobUpdate defines model for MeasurementJobUpdate.
-type MeasurementJobUpdate struct {
-	// CollectionInterval Evaluation step in seconds, bounded below by the effective ACM collection interval.
-	CollectionInterval       *int            `json:"collectionInterval,omitempty"`
-	ConsumerPerformanceJobId *string         `json:"consumerPerformanceJobId,omitempty"`
-	Extensions               *map[string]any `json:"extensions,omitempty"`
-
-	// MeasurementSelectionCriteria Dictionary selectors such as measurementGroup and measurementName.
-	MeasurementSelectionCriteria *MeasurementSelectionCriteria `json:"measurementSelectionCriteria,omitempty"`
-
-	// ResourceScopeCriteria AND-combined selectors in the owning inventory namespace. Expand only to provisioned targets.
-	ResourceScopeCriteria *ResourceScopeCriteria `json:"resourceScopeCriteria,omitempty"`
-}
+type MeasurementJobUpdate = json.RawMessage
 
 // MeasurementSelectionCriteria Dictionary selectors such as measurementGroup and measurementName.
 type MeasurementSelectionCriteria map[string]string
@@ -375,7 +364,7 @@ type PerformanceSubscriptionData struct {
 	// Callback SMO webhook address for NOTIFICATION delivery.
 	Callback                          string                        `json:"callback"`
 	ConsumerPerformanceSubscriptionId *string                       `json:"consumerPerformanceSubscriptionId,omitempty"`
-	Extensions                        *map[string]any               `json:"extensions,omitempty"`
+	Extensions                        *serviceconfig.Extensions     `json:"extensions,omitempty"`
 	MeasurementReportingFrequency     PerformanceReportingFrequency `json:"measurementReportingFrequency"`
 	ReportDeliveryMechanism           ReportDeliveryMechanism       `json:"reportDeliveryMechanism"`
 
@@ -388,7 +377,7 @@ type PerformanceSubscriptionInfo struct {
 	// Callback SMO webhook address for NOTIFICATION delivery.
 	Callback                          string                        `json:"callback"`
 	ConsumerPerformanceSubscriptionId *string                       `json:"consumerPerformanceSubscriptionId,omitempty"`
-	Extensions                        *map[string]any               `json:"extensions,omitempty"`
+	Extensions                        *serviceconfig.Extensions     `json:"extensions,omitempty"`
 	MeasurementReportingFrequency     PerformanceReportingFrequency `json:"measurementReportingFrequency"`
 	PerformanceSubscriptionId         openapi_types.UUID            `json:"performanceSubscriptionId"`
 	ReportDeliveryMechanism           ReportDeliveryMechanism       `json:"reportDeliveryMechanism"`
@@ -398,17 +387,7 @@ type PerformanceSubscriptionInfo struct {
 }
 
 // PerformanceSubscriptionUpdate defines model for PerformanceSubscriptionUpdate.
-type PerformanceSubscriptionUpdate struct {
-	// Callback SMO webhook address for NOTIFICATION delivery.
-	Callback                          *string                        `json:"callback,omitempty"`
-	ConsumerPerformanceSubscriptionId *string                        `json:"consumerPerformanceSubscriptionId,omitempty"`
-	Extensions                        *map[string]any                `json:"extensions,omitempty"`
-	MeasurementReportingFrequency     *PerformanceReportingFrequency `json:"measurementReportingFrequency,omitempty"`
-	ReportDeliveryMechanism           *ReportDeliveryMechanism       `json:"reportDeliveryMechanism,omitempty"`
-
-	// SubscriptionCriteria Intersect the supplied job, type, object and measurement definition criteria.
-	SubscriptionCriteria *PerformanceSubscriptionCriteria `json:"subscriptionCriteria,omitempty"`
-}
+type PerformanceSubscriptionUpdate = json.RawMessage
 
 // ReportDeliveryMechanism defines model for ReportDeliveryMechanism.
 type ReportDeliveryMechanism string
@@ -468,8 +447,8 @@ type Error412 = externalRef0.ProblemDetails
 // Error500 defines model for Error500.
 type Error500 = externalRef0.ProblemDetails
 
-// Error501 defines model for Error501.
-type Error501 = externalRef0.ProblemDetails
+// Error503 defines model for Error503.
+type Error503 = externalRef0.ProblemDetails
 
 // ListMeasurementJobsParams defines parameters for ListMeasurementJobs.
 type ListMeasurementJobsParams struct {
@@ -2236,7 +2215,7 @@ type Error412ApplicationProblemPlusJSONResponse externalRef0.ProblemDetails
 
 type Error500ApplicationProblemPlusJSONResponse externalRef0.ProblemDetails
 
-type Error501ApplicationProblemPlusJSONResponse externalRef0.ProblemDetails
+type Error503ApplicationProblemPlusJSONResponse externalRef0.ProblemDetails
 
 type GetAllVersionsRequestObject struct {
 }
@@ -2323,22 +2302,6 @@ func (response GetAllVersions500ApplicationProblemPlusJSONResponse) VisitGetAllV
 	return err
 }
 
-type GetAllVersions501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
-}
-
-func (response GetAllVersions501ApplicationProblemPlusJSONResponse) VisitGetAllVersionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetMinorVersionsRequestObject struct {
 }
 
@@ -2420,22 +2383,6 @@ func (response GetMinorVersions500ApplicationProblemPlusJSONResponse) VisitGetMi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMinorVersions501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
-}
-
-func (response GetMinorVersions501ApplicationProblemPlusJSONResponse) VisitGetMinorVersionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2542,18 +2489,18 @@ func (response ListMeasurementJobs500ApplicationProblemPlusJSONResponse) VisitLi
 	return err
 }
 
-type ListMeasurementJobs501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type ListMeasurementJobs503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response ListMeasurementJobs501ApplicationProblemPlusJSONResponse) VisitListMeasurementJobsResponse(w http.ResponseWriter) error {
+func (response ListMeasurementJobs503ApplicationProblemPlusJSONResponse) VisitListMeasurementJobsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2670,18 +2617,18 @@ func (response CreateMeasurementJob500ApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
-type CreateMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type CreateMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response CreateMeasurementJob501ApplicationProblemPlusJSONResponse) VisitCreateMeasurementJobResponse(w http.ResponseWriter) error {
+func (response CreateMeasurementJob503ApplicationProblemPlusJSONResponse) VisitCreateMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2798,18 +2745,18 @@ func (response DeleteMeasurementJob500ApplicationProblemPlusJSONResponse) VisitD
 	return err
 }
 
-type DeleteMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type DeleteMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response DeleteMeasurementJob501ApplicationProblemPlusJSONResponse) VisitDeleteMeasurementJobResponse(w http.ResponseWriter) error {
+func (response DeleteMeasurementJob503ApplicationProblemPlusJSONResponse) VisitDeleteMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2933,18 +2880,18 @@ func (response GetMeasurementJob500ApplicationProblemPlusJSONResponse) VisitGetM
 	return err
 }
 
-type GetMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type GetMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response GetMeasurementJob501ApplicationProblemPlusJSONResponse) VisitGetMeasurementJobResponse(w http.ResponseWriter) error {
+func (response GetMeasurementJob503ApplicationProblemPlusJSONResponse) VisitGetMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3101,18 +3048,18 @@ func (response PatchMeasurementJob500ApplicationProblemPlusJSONResponse) VisitPa
 	return err
 }
 
-type PatchMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type PatchMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response PatchMeasurementJob501ApplicationProblemPlusJSONResponse) VisitPatchMeasurementJobResponse(w http.ResponseWriter) error {
+func (response PatchMeasurementJob503ApplicationProblemPlusJSONResponse) VisitPatchMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3229,18 +3176,18 @@ func (response ResumeMeasurementJob500ApplicationProblemPlusJSONResponse) VisitR
 	return err
 }
 
-type ResumeMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type ResumeMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response ResumeMeasurementJob501ApplicationProblemPlusJSONResponse) VisitResumeMeasurementJobResponse(w http.ResponseWriter) error {
+func (response ResumeMeasurementJob503ApplicationProblemPlusJSONResponse) VisitResumeMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3358,18 +3305,18 @@ func (response SuspendMeasurementJob500ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type SuspendMeasurementJob501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type SuspendMeasurementJob503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response SuspendMeasurementJob501ApplicationProblemPlusJSONResponse) VisitSuspendMeasurementJobResponse(w http.ResponseWriter) error {
+func (response SuspendMeasurementJob503ApplicationProblemPlusJSONResponse) VisitSuspendMeasurementJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3815,18 +3762,18 @@ func (response ListSubscriptions500ApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
-type ListSubscriptions501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type ListSubscriptions503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response ListSubscriptions501ApplicationProblemPlusJSONResponse) VisitListSubscriptionsResponse(w http.ResponseWriter) error {
+func (response ListSubscriptions503ApplicationProblemPlusJSONResponse) VisitListSubscriptionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3943,18 +3890,18 @@ func (response CreateSubscription500ApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
-type CreateSubscription501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type CreateSubscription503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response CreateSubscription501ApplicationProblemPlusJSONResponse) VisitCreateSubscriptionResponse(w http.ResponseWriter) error {
+func (response CreateSubscription503ApplicationProblemPlusJSONResponse) VisitCreateSubscriptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4055,18 +4002,18 @@ func (response DeleteSubscription500ApplicationProblemPlusJSONResponse) VisitDel
 	return err
 }
 
-type DeleteSubscription501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type DeleteSubscription503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response DeleteSubscription501ApplicationProblemPlusJSONResponse) VisitDeleteSubscriptionResponse(w http.ResponseWriter) error {
+func (response DeleteSubscription503ApplicationProblemPlusJSONResponse) VisitDeleteSubscriptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4190,18 +4137,18 @@ func (response GetSubscription500ApplicationProblemPlusJSONResponse) VisitGetSub
 	return err
 }
 
-type GetSubscription501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type GetSubscription503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response GetSubscription501ApplicationProblemPlusJSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+func (response GetSubscription503ApplicationProblemPlusJSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4310,6 +4257,22 @@ func (response PatchSubscription404ApplicationProblemPlusJSONResponse) VisitPatc
 	return err
 }
 
+type PatchSubscription409ApplicationProblemPlusJSONResponse struct {
+	Error409ApplicationProblemPlusJSONResponse
+}
+
+func (response PatchSubscription409ApplicationProblemPlusJSONResponse) VisitPatchSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Error409ApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PatchSubscription412ApplicationProblemPlusJSONResponse struct {
 	Error412ApplicationProblemPlusJSONResponse
 }
@@ -4342,18 +4305,18 @@ func (response PatchSubscription500ApplicationProblemPlusJSONResponse) VisitPatc
 	return err
 }
 
-type PatchSubscription501ApplicationProblemPlusJSONResponse struct {
-	Error501ApplicationProblemPlusJSONResponse
+type PatchSubscription503ApplicationProblemPlusJSONResponse struct {
+	Error503ApplicationProblemPlusJSONResponse
 }
 
-func (response PatchSubscription501ApplicationProblemPlusJSONResponse) VisitPatchSubscriptionResponse(w http.ResponseWriter) error {
+func (response PatchSubscription503ApplicationProblemPlusJSONResponse) VisitPatchSubscriptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Error501ApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Error503ApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(501)
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4948,95 +4911,95 @@ func (sh *strictHandler) PatchSubscription(w http.ResponseWriter, r *http.Reques
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
