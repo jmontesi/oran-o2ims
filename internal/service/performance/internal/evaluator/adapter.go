@@ -136,6 +136,12 @@ func (e *RangeEvaluator) evaluateQuery(ctx context.Context, q thanos.Query, w th
 		miss(CodeUnknownDefinition, "no such definition in the catalog")
 		return o
 	}
+	if !identifiesNode(q.Target) {
+		// Without a node matcher every node target would issue the same query
+		// and accept every node's series: report it rather than misattribute.
+		miss(CodeNoSeriesResolved, "recipe has no node identity label")
+		return o
+	}
 
 	covered := false
 	for _, b := range q.Bindings {
@@ -154,22 +160,19 @@ func (e *RangeEvaluator) evaluateQuery(ctx context.Context, q thanos.Query, w th
 			miss(CodeQueryFailed, err.Error())
 			continue
 		}
-		samples, code, detail := e.project(ctx, m, q, res)
+		samples, dropped, code, detail := e.project(ctx, m, q, res)
 		if len(samples) == 0 {
 			miss(code, detail)
 			continue
 		}
 		o.samples = append(o.samples, samples...)
-		if gaps := missingSteps(q.Target, id, start, end, step, res); len(gaps) > 0 {
-			// Some grid steps had no usable sample: report each so the job is
-			// degraded for a gap, not silently running on the samples it has.
-			o.missing = append(o.missing, gaps...)
-			o.codes = append(o.codes, CodeDataUnavailable)
-		}
-		if code != "" {
-			// Some steps were usable and some were not; report the gap so
-			// health is degraded rather than running.
-			miss(code, detail)
+		// Some grid steps produced nothing: report each at its time so the job
+		// is degraded for that gap, not running or reporting a whole-window
+		// outage.
+		gaps := missingSteps(q.Target, id, start, end, step, samples, dropped)
+		for _, g := range gaps {
+			o.missing = append(o.missing, g)
+			o.codes = append(o.codes, Code(g.Reason))
 		}
 	}
 	if !covered {
@@ -195,30 +198,40 @@ func coverage(w thanos.Window, b pmdictionary.SourceBinding, collecting string) 
 }
 
 // missingSteps returns one Missing per evaluation step in [start, end] at step
-// that the query returned no sample for. It lets a gap in Thanos coverage
-// surface as unavailable coverage instead of vanishing; a step that returned
-// samples but failed validation is reported by the caller's code instead.
-func missingSteps(t resolver.Target, id uuid.UUID, start, end time.Time, step time.Duration, res thanos.RangeResult) []thanos.Missing {
+// that produced no attributed sample. The reason is the step's dropped code
+// when it returned samples that were rejected, and DATA_UNAVAILABLE when
+// Thanos returned nothing for it, so each gap keeps its evaluation time.
+func missingSteps(t resolver.Target, id uuid.UUID, start, end time.Time, step time.Duration,
+	produced []thanos.EvaluatedSample, dropped map[int64]Code) []thanos.Missing {
 	present := map[int64]bool{}
-	for _, s := range res.Series {
-		for _, p := range s.Points {
-			present[p.Timestamp.UnixMilli()] = true
-		}
+	for _, s := range produced {
+		present[s.EvaluationTime.UnixMilli()] = true
 	}
 	var gaps []thanos.Missing
 	for at := start; !at.After(end); at = at.Add(step) {
 		if present[at.UnixMilli()] {
 			continue
 		}
+		reason := cmp.Or(dropped[at.UnixMilli()], CodeDataUnavailable)
 		missingAt := at
 		gaps = append(gaps, thanos.Missing{
 			Object:         t.Object,
 			DefinitionID:   &id,
 			EvaluationTime: &missingAt,
-			Reason:         string(CodeDataUnavailable),
+			Reason:         string(reason),
 		})
 	}
 	return gaps
+}
+
+// identifiesNode reports whether a target can tell its series apart from its
+// siblings'. A ClusterResource target without a node identity matcher would
+// accept every node's series in its cluster.
+func identifiesNode(t resolver.Target) bool {
+	if t.Object.ObjectClass != pm.ObjectClass(pmdictionary.ClassClusterResource) {
+		return true
+	}
+	return slices.ContainsFunc(pmdictionary.NodeIdentityLabels, func(l string) bool { return t.Matchers[l] != "" })
 }
 
 // render scopes the recipe to the target's literal matchers. The binding's
@@ -244,9 +257,11 @@ func (e *RangeEvaluator) render(m *pmdictionary.Recipe, t resolver.Target, b pmd
 }
 
 // project validates each step of a range result and attributes it to the
-// query's target. When nothing usable remains it returns the code explaining
-// why; when only some steps were dropped it returns their code with samples.
-func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q thanos.Query, res thanos.RangeResult) ([]thanos.EvaluatedSample, Code, string) {
+// query's target. dropped holds each step that returned samples but produced
+// nothing, with its reason. When nothing usable remains it also returns the
+// code explaining why, for a whole-window Missing.
+func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q thanos.Query,
+	res thanos.RangeResult) (out []thanos.EvaluatedSample, dropped map[int64]Code, code Code, detail string) {
 	// Keyed by Unix milliseconds: time.Time keys also compare location.
 	byStep := map[int64][]thanos.Sample{}
 	for _, s := range res.Series {
@@ -255,17 +270,13 @@ func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q 
 		}
 	}
 	if len(byStep) == 0 {
-		return nil, CodeDataUnavailable, "query returned no series"
+		return nil, nil, CodeDataUnavailable, "query returned no series"
 	}
 
 	id := q.Entry.Definition.PerformanceMeasureDefinitionId
 	unit := e.Catalog.Unit(m)
-	var (
-		out        []thanos.EvaluatedSample
-		code       Code
-		detail     string
-		unresolved int
-	)
+	dropped = map[int64]Code{}
+	unresolved := 0
 	for _, at := range slices.Sorted(maps.Keys(byStep)) {
 		// Attribute each sample to this target before validation: another
 		// target's series must never be projected as this target's reading.
@@ -278,6 +289,7 @@ func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q 
 			own = append(own, s)
 		}
 		if len(own) == 0 {
+			dropped[at] = CodeNoSeriesResolved
 			continue
 		}
 		series, diags, err := Normalize(m, unit, own, e.Validate)
@@ -286,6 +298,7 @@ func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q 
 				slog.String("code", string(d.Code)), slog.String("message", d.Message))
 		}
 		if err != nil {
+			dropped[at] = CodeAmbiguousSeries
 			code, detail = CodeAmbiguousSeries, err.Error()
 			continue
 		}
@@ -300,13 +313,19 @@ func (e *RangeEvaluator) project(ctx context.Context, m *pmdictionary.Recipe, q 
 			})
 		}
 	}
-	if unresolved > 0 && code == "" {
-		code, detail = CodeNoSeriesResolved, fmt.Sprintf("%d samples could not be attributed to the target", unresolved)
+	if unresolved > 0 {
+		// Foreign samples beside owned ones only matter where they left a step
+		// empty, and dropped already records those steps.
+		slog.DebugContext(ctx, "Samples not attributed to the target", slog.String("definitionId", id.String()),
+			slog.String("objectId", q.Target.Object.ObjectId.String()), slog.Int("samples", unresolved))
+		if code == "" {
+			code, detail = CodeNoSeriesResolved, fmt.Sprintf("%d samples could not be attributed to the target", unresolved)
+		}
 	}
 	if len(out) == 0 && code == "" {
 		code, detail = CodeDataUnavailable, "no usable series after validation"
 	}
-	return out, code, detail
+	return out, dropped, code, detail
 }
 
 // ownedBy reports whether a series' labels prove it belongs to target: every

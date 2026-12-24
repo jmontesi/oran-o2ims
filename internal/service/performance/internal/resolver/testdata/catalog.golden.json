@@ -549,49 +549,15 @@
     "class": "ClusterResource",
     "name": "kubelet_running_container_count",
     "definitionId": "c2ac76ef-7394-5297-859c-ce756236b69c",
-    "outcome": "RENDERED",
-    "targets": [
-      {
-        "object": "node-1.example.com (ClusterResource)",
-        "collectingCluster": "spoke-1",
-        "matchers": {
-          "cluster": "spoke-1"
-        },
-        "promql": "kubelet_running_container_count{cluster=\"spoke-1\"}"
-      },
-      {
-        "object": "node-2.example.com (ClusterResource)",
-        "collectingCluster": "spoke-1",
-        "matchers": {
-          "cluster": "spoke-1"
-        },
-        "promql": "kubelet_running_container_count{cluster=\"spoke-1\"}"
-      }
-    ]
+    "outcome": "DISABLED",
+    "detail": "mapping disabled by override: kubelet_running_container_count was renamed kubelet_running_containers."
   },
   {
     "class": "ClusterResource",
     "name": "kubelet_runtime_operations",
     "definitionId": "6d0f681a-cb6d-54e4-b68c-8c3e751a9842",
-    "outcome": "RENDERED",
-    "targets": [
-      {
-        "object": "node-1.example.com (ClusterResource)",
-        "collectingCluster": "spoke-1",
-        "matchers": {
-          "cluster": "spoke-1"
-        },
-        "promql": "kubelet_runtime_operations{cluster=\"spoke-1\"}"
-      },
-      {
-        "object": "node-2.example.com (ClusterResource)",
-        "collectingCluster": "spoke-1",
-        "matchers": {
-          "cluster": "spoke-1"
-        },
-        "promql": "kubelet_runtime_operations{cluster=\"spoke-1\"}"
-      }
-    ]
+    "outcome": "DISABLED",
+    "detail": "mapping disabled by override: kubelet_runtime_operations was renamed kubelet_runtime_operations_total."
   },
   {
     "class": "ClusterResource",
@@ -603,17 +569,19 @@
         "object": "node-1.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-1.example.com"
         },
-        "promql": "kubelet_runtime_operations_duration_seconds_sum{cluster=\"spoke-1\"}"
+        "promql": "kubelet_runtime_operations_duration_seconds_sum{cluster=\"spoke-1\",node=\"node-1.example.com\"}"
       },
       {
         "object": "node-2.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-2.example.com"
         },
-        "promql": "kubelet_runtime_operations_duration_seconds_sum{cluster=\"spoke-1\"}"
+        "promql": "kubelet_runtime_operations_duration_seconds_sum{cluster=\"spoke-1\",node=\"node-2.example.com\"}"
       }
     ]
   },
@@ -627,17 +595,19 @@
         "object": "node-1.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-1.example.com"
         },
-        "promql": "kubelet_volume_stats_available_bytes{cluster=\"spoke-1\"}"
+        "promql": "kubelet_volume_stats_available_bytes{cluster=\"spoke-1\",node=\"node-1.example.com\"}"
       },
       {
         "object": "node-2.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-2.example.com"
         },
-        "promql": "kubelet_volume_stats_available_bytes{cluster=\"spoke-1\"}"
+        "promql": "kubelet_volume_stats_available_bytes{cluster=\"spoke-1\",node=\"node-2.example.com\"}"
       }
     ]
   },
@@ -651,17 +621,19 @@
         "object": "node-1.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-1.example.com"
         },
-        "promql": "kubelet_volume_stats_capacity_bytes{cluster=\"spoke-1\"}"
+        "promql": "kubelet_volume_stats_capacity_bytes{cluster=\"spoke-1\",node=\"node-1.example.com\"}"
       },
       {
         "object": "node-2.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-2.example.com"
         },
-        "promql": "kubelet_volume_stats_capacity_bytes{cluster=\"spoke-1\"}"
+        "promql": "kubelet_volume_stats_capacity_bytes{cluster=\"spoke-1\",node=\"node-2.example.com\"}"
       }
     ]
   },
@@ -756,17 +728,19 @@
         "object": "node-1.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-1.example.com"
         },
-        "promql": "machine_memory_bytes{cluster=\"spoke-1\"}"
+        "promql": "machine_memory_bytes{cluster=\"spoke-1\",node=\"node-1.example.com\"}"
       },
       {
         "object": "node-2.example.com (ClusterResource)",
         "collectingCluster": "spoke-1",
         "matchers": {
-          "cluster": "spoke-1"
+          "cluster": "spoke-1",
+          "node": "node-2.example.com"
         },
-        "promql": "machine_memory_bytes{cluster=\"spoke-1\"}"
+        "promql": "machine_memory_bytes{cluster=\"spoke-1\",node=\"node-2.example.com\"}"
       }
     ]
   },
