@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
+	"reflect"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,8 +26,29 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
-// ErrInvalidJobPatch indicates that a patch is not a JSON object.
-var ErrInvalidJobPatch = errors.New("job patch must be a JSON object")
+// ErrInvalidJobPatch indicates that a patch is not a JSON object or contains
+// fields that are not part of the writable definition.
+var ErrInvalidJobPatch = errors.New("job patch contains invalid definition fields")
+
+var (
+	patchKeys = map[string]struct{}{
+		"consumerPerformanceJobId":     {},
+		"collectionInterval":           {},
+		"resourceScopeCriteria":        {},
+		"measurementSelectionCriteria": {},
+		"extensions":                   {},
+	}
+	scopeKeys = map[string]struct{}{
+		"objectClass":           {},
+		"resourceId":            {},
+		"resourceTypeId":        {},
+		"resourcePoolId":        {},
+		"nodeClusterId":         {},
+		"nodeClusterTypeId":     {},
+		"clusterResourceId":     {},
+		"clusterResourceTypeId": {},
+	}
+)
 
 // PatchJob atomically applies a JSON Merge Patch to a consumer-created job's
 // definition. Omitted fields are preserved, nested objects merge, null removes
@@ -55,7 +78,15 @@ func (r *PerformanceRepository) PatchJob(ctx context.Context, id uuid.UUID, patc
 		if err != nil {
 			return err
 		}
-		merged := svcutils.MergePatchMap(currentMap, patchMap)
+		mergedMap, err := definitionMap(current.Definition)
+		if err != nil {
+			return err
+		}
+		merged := svcutils.MergePatchMap(mergedMap, patchMap)
+		if jsonEqual(currentMap, merged) {
+			updated = current
+			return nil
+		}
 		encoded, err := json.Marshal(merged)
 		if err != nil {
 			return fmt.Errorf("encode patched definition: %w", err)
@@ -66,10 +97,6 @@ func (r *PerformanceRepository) PatchJob(ctx context.Context, id uuid.UUID, patc
 		}
 		if err := validateJobDefinition(next); err != nil {
 			return err
-		}
-		if definitionsEqual(current.Definition, next) {
-			updated = current
-			return nil
 		}
 		updated, err = locked.updateJobDefinition(ctx, id, next)
 		return err
@@ -87,7 +114,79 @@ func decodePatchObject(raw json.RawMessage) (map[string]any, error) {
 	if err := decodeJSON(raw, &patch, false); err != nil || patch == nil {
 		return nil, ErrInvalidJobPatch
 	}
+	if err := validatePatchKeys(patch); err != nil {
+		return nil, err
+	}
 	return patch, nil
+}
+
+// validatePatchKeys rejects unknown and lifecycle fields before the merge.
+// JSON field names are case-sensitive here even though Go's decoder accepts
+// case-insensitive matches, and a null value does not make a forbidden key
+// acceptable.
+func validatePatchKeys(patch map[string]any) error {
+	for key, value := range patch {
+		if _, ok := patchKeys[key]; !ok {
+			return fmt.Errorf("%w: %s", ErrInvalidJobPatch, key)
+		}
+		if key != "resourceScopeCriteria" || value == nil {
+			continue
+		}
+		scope, ok := value.(map[string]any)
+		if !ok {
+			continue // the merged decode reports the type error
+		}
+		for scopeKey := range scope {
+			if _, ok := scopeKeys[scopeKey]; !ok {
+				return fmt.Errorf("%w: resourceScopeCriteria.%s", ErrInvalidJobPatch, scopeKey)
+			}
+		}
+	}
+	return nil
+}
+
+// jsonEqual compares JSON values semantically. Numbers compare by value, so
+// 1e3 and 1000 are equal, while object keys remain presence-sensitive.
+func jsonEqual(a, b any) bool {
+	switch av := a.(type) {
+	case map[string]any:
+		bv, ok := b.(map[string]any)
+		if !ok || len(av) != len(bv) {
+			return false
+		}
+		for key, value := range av {
+			other, ok := bv[key]
+			if !ok || !jsonEqual(value, other) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		bv, ok := b.([]any)
+		if !ok || len(av) != len(bv) {
+			return false
+		}
+		for i := range av {
+			if !jsonEqual(av[i], bv[i]) {
+				return false
+			}
+		}
+		return true
+	case json.Number:
+		bv, ok := b.(json.Number)
+		return ok && jsonNumbersEqual(av, bv)
+	default:
+		return reflect.DeepEqual(a, b)
+	}
+}
+
+func jsonNumbersEqual(a, b json.Number) bool {
+	ra, okA := new(big.Rat).SetString(a.String())
+	rb, okB := new(big.Rat).SetString(b.String())
+	if !okA || !okB {
+		return a.String() == b.String()
+	}
+	return ra.Cmp(rb) == 0
 }
 
 // definitionMap converts a stored definition into a JSON object with numbers

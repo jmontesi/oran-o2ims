@@ -531,24 +531,33 @@ func testJobPatch(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(site).To(Equal(map[string]any{"name": "east", "rack": "B"}))
 	g.Expect((*got.Definition.Extensions)["id"]).To(Equal(json.Number("9007199254740993")))
 
+	// A large number supplied by the patch itself survives the round trip.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":{"newId":9007199254740995}}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(3)))
+	g.Expect((*saved.Definition.Extensions)["newId"]).To(Equal(json.Number("9007199254740995")))
+	got, err = reader.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect((*got.Definition.Extensions)["newId"]).To(Equal(json.Number("9007199254740995")))
+
 	// Null removes one nested key and leaves its sibling alone.
 	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":{"site":{"name":null}}}`), saved.Version)
 	requireDatabaseSuccess(t, err)
-	g.Expect(saved.Version).To(Equal(int64(3)))
+	g.Expect(saved.Version).To(Equal(int64(4)))
 	site = (*saved.Definition.Extensions)["site"].(map[string]any)
 	g.Expect(site).To(Equal(map[string]any{"rack": "B"}))
 
 	// A patch that changes nothing preserves the version.
 	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{}`), saved.Version)
 	requireDatabaseSuccess(t, err)
-	g.Expect(saved.Version).To(Equal(int64(3)))
+	g.Expect(saved.Version).To(Equal(int64(4)))
 
 	// A stale writer cannot overwrite the newer definition.
 	_, err = r.PatchJob(ctx, id, json.RawMessage(`{"collectionInterval":600}`), 1)
 	g.Expect(errors.Is(err, repo.ErrPreconditionFailed)).To(BeTrue(), "%v", err)
 	got, err = r.GetJob(ctx, id)
 	requireDatabaseSuccess(t, err)
-	g.Expect(got.Version).To(Equal(int64(3)))
+	g.Expect(got.Version).To(Equal(int64(4)))
 	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
 
 	// An invalid definition is rejected without a partial write.
@@ -556,7 +565,7 @@ func testJobPatch(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
 	got, err = r.GetJob(ctx, id)
 	requireDatabaseSuccess(t, err)
-	g.Expect(got.Version).To(Equal(int64(3)))
+	g.Expect(got.Version).To(Equal(int64(4)))
 	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
 
 	preID := uuid.New()
