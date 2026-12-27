@@ -478,6 +478,8 @@ func TestApplyDueJobTransitions(t *testing.T) {
 	addLifecycleRow(rows, missed, 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, nil)
 	addLifecycleRow(rows, resumeDue, 3, pm.SUSPENDED, pm.IDLE, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, &startPast)
 	addLifecycleRow(rows, notYet, 1, pm.SUSPENDED, pm.IDLE, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endFuture}, &startPast)
+	// An ACTIVE job with only an end time is not auto-suspended.
+	addLifecycleRow(rows, uuid.New(), 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{EndTime: &endPast}, nil)
 
 	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
 	pool.ExpectBegin()
@@ -549,4 +551,21 @@ func TestApplyDueJobTransitionsRollsBackOnFailure(t *testing.T) {
 	count, err := r.ApplyDueJobTransitions(t.Context())
 	g.Expect(err).To(MatchError(failure))
 	g.Expect(count).To(BeZero())
+}
+
+func TestUpdateJobTreatsEmptyAndOmittedExtensionsAsEqual(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	definition := []byte(`{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpuUtilization"},"extensions":{}}`)
+	current := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"}).
+		AddRow(id, int64(1), definition, pm.ACTIVE, pm.RUNNING, false, nil, nil)
+	expectJobUpdate(pool, id, current, lifecycleRow(id, 2, pm.ACTIVE, pm.DEGRADED, false, nil, nil), now)
+
+	saved, err := r.UpdateJob(t.Context(), models.MeasurementJob{
+		ID: id, Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.DEGRADED,
+	}, 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(saved.Status).To(Equal(pm.DEGRADED))
 }

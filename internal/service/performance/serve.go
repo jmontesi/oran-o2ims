@@ -35,6 +35,13 @@ import (
 // before closing the database pool.
 const workerShutdownTimeout = 29 * time.Second
 
+// workerRepository is the subset of repository operations the background
+// workers need.
+type workerRepository interface {
+	jobretention.Repository
+	joblifecycle.Repository
+}
+
 // backgroundWorkers tracks periodic workers so shutdown can stop them before
 // releasing the resources they use.
 type backgroundWorkers struct {
@@ -68,6 +75,35 @@ func (w *backgroundWorkers) stop(timeout time.Duration, closeFn func()) {
 		slog.Warn("Timed out waiting for performance background workers")
 	}
 	closeFn()
+}
+
+// startRepository starts the workers supported by repository. A repository
+// that only implements configuration storage starts no background work.
+func (w *backgroundWorkers) startRepository(ctx context.Context, repository any) {
+	r, ok := repository.(workerRepository)
+	if !ok {
+		slog.DebugContext(ctx, "Repository does not support background workers")
+		return
+	}
+	w.start(ctx, func(ctx context.Context) {
+		(&jobretention.Worker{Repository: r}).Start(ctx, jobretention.CleanupInterval)
+	})
+	w.start(ctx, func(ctx context.Context) {
+		(&joblifecycle.Worker{Repository: r}).Start(ctx, joblifecycle.CheckInterval)
+	})
+}
+
+// chainSetup runs second after first succeeds. A nil first is just second.
+func chainSetup(first, second func(context.Context) error) func(context.Context) error {
+	if first == nil {
+		return second
+	}
+	return func(ctx context.Context) error {
+		if err := first(ctx); err != nil {
+			return err
+		}
+		return second(ctx)
+	}
 }
 
 func reporterBackground(r reporter.Reporter) func(context.Context) error {
@@ -106,8 +142,8 @@ func Serve(config *api.PerformanceServerConfig) error {
 		Common: &config.CommonServerConfig, Register: server.Register,
 	}
 	var workers backgroundWorkers
+	var pool *pgxpool.Pool
 	if server.ConfigurationRepository == nil {
-		var pool *pgxpool.Pool
 		cfg.Setup = func(ctx context.Context) error {
 			password, ok := os.LookupEnv(ctlrutils.PerformancePasswordEnvName)
 			if !ok {
@@ -119,23 +155,22 @@ func Serve(config *api.PerformanceServerConfig) error {
 				return fmt.Errorf("connect to performance database: %w", err)
 			}
 			pool = connected
-			repository := &repo.PerformanceRepository{Db: pool}
-			server.ConfigurationRepository = repository
-			workers.start(ctx, func(ctx context.Context) {
-				(&jobretention.Worker{Repository: repository}).Start(ctx, jobretention.CleanupInterval)
-			})
-			workers.start(ctx, func(ctx context.Context) {
-				(&joblifecycle.Worker{Repository: repository}).Start(ctx, joblifecycle.CheckInterval)
-			})
+			server.ConfigurationRepository = &repo.PerformanceRepository{Db: pool}
 			return nil
 		}
-		cfg.Teardown = func() {
-			workers.stop(workerShutdownTimeout, func() {
-				if pool != nil {
-					pool.Close()
-				}
-			})
-		}
+	}
+	// Start workers from whichever repository is in use, whether this server
+	// created it or a caller injected it.
+	cfg.Setup = chainSetup(cfg.Setup, func(ctx context.Context) error {
+		workers.startRepository(ctx, server.ConfigurationRepository)
+		return nil
+	})
+	cfg.Teardown = func() {
+		workers.stop(workerShutdownTimeout, func() {
+			if pool != nil {
+				pool.Close()
+			}
+		})
 	}
 	cfg.Background = reporterBackground(config.Reporter)
 	if err := commonserver.Serve(cfg); err != nil {

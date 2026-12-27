@@ -295,6 +295,48 @@ func testScheduledJobTransitions(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(got.State).To(Equal(pm.ACTIVE))
 	g.Expect(got.LastActiveAt).To(BeNil())
 
+	// An end-only window means "suspend now until end" and resumes at end.
+	endOnlyID := uuid.New()
+	endOnlyJob, err := r.CreateJob(ctx, lifecycleTestJob(endOnlyID, false))
+	requireDatabaseSuccess(t, err)
+	future := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+	endOnly, err := r.UpdateJob(ctx, models.MeasurementJob{
+		ID: endOnlyID, Definition: endOnlyJob.Definition, State: pm.SUSPENDED, Status: pm.IDLE,
+		Suspension: &pm.MeasurementJobSuspendRequest{EndTime: &future},
+	}, endOnlyJob.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(endOnly.State).To(Equal(pm.SUSPENDED))
+	g.Expect(endOnly.Suspension.EndTime).To(HaveValue(BeTemporally("==", future)))
+	g.Expect(endOnly.LastActiveAt).ToNot(BeNil())
+	_, err = pool.Exec(ctx, `UPDATE measurement_job SET suspension = jsonb_set(suspension, '{endTime}', to_jsonb($2::timestamptz)) WHERE id = $1`,
+		endOnlyID, time.Now().Add(-time.Minute))
+	requireDatabaseSuccess(t, err)
+	count, err = r.ApplyDueJobTransitions(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(count).To(Equal(1))
+	got, err = r.GetJob(ctx, endOnlyID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.State).To(Equal(pm.ACTIVE))
+	g.Expect(got.Suspension).To(BeNil())
+	g.Expect(got.LastActiveAt).To(BeNil())
+
+	// An ACTIVE job with only an end time is not auto-suspended.
+	activeEndOnlyID := uuid.New()
+	activeEndOnly, err := r.CreateJob(ctx, lifecycleTestJob(activeEndOnlyID, false))
+	requireDatabaseSuccess(t, err)
+	_, err = r.UpdateJob(ctx, models.MeasurementJob{
+		ID: activeEndOnlyID, Definition: activeEndOnly.Definition, State: pm.ACTIVE, Status: pm.RUNNING,
+		Suspension: &pm.MeasurementJobSuspendRequest{EndTime: &pastEnd},
+	}, activeEndOnly.Version)
+	requireDatabaseSuccess(t, err)
+	count, err = r.ApplyDueJobTransitions(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(count).To(BeZero())
+	got, err = r.GetJob(ctx, activeEndOnlyID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.State).To(Equal(pm.ACTIVE))
+	g.Expect(got.LastActiveAt).To(BeNil())
+
 	// A malformed stored window is skipped, not replayed.
 	malformedID := uuid.New()
 	malformed, err := r.CreateJob(ctx, lifecycleTestJob(malformedID, false))

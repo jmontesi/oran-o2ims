@@ -10,12 +10,15 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/gomega"
+	"go.uber.org/mock/gomock"
 
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo/generated"
 )
 
 func TestBackgroundWorkersStopBeforeClose(t *testing.T) {
@@ -81,4 +84,32 @@ func TestReporterBackground(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("reporter did not stop")
 	}
+}
+
+func TestStartRepositoryWorkers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		repository := generated.NewMockRepository(gomock.NewController(t))
+		repository.EXPECT().DeleteExpiredJobs(ctx).Return(int64(0), true, nil)
+		repository.EXPECT().ApplyDueJobTransitions(ctx).Return(0, nil)
+		var workers backgroundWorkers
+		workers.startRepository(ctx, repository)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+	})
+}
+
+func TestStartRepositoryWorkersSkipsConfigOnlyRepository(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		repository := generated.NewMockPerformanceServiceConfigurationRepository(gomock.NewController(t))
+		var workers backgroundWorkers
+		workers.startRepository(ctx, repository)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+	})
 }

@@ -61,10 +61,10 @@ func (r *PerformanceRepository) UpdateJob(ctx context.Context, job models.Measur
 			return ErrPreconditionFailed
 		}
 		if current.Preinstalled {
-			if !job.Preinstalled || !reflect.DeepEqual(job.Definition, current.Definition) {
+			if !job.Preinstalled || !definitionsEqual(job.Definition, current.Definition) {
 				return ErrPreinstalledJob
 			}
-		} else if job.Preinstalled || !reflect.DeepEqual(job.Definition, current.Definition) {
+		} else if job.Preinstalled || !definitionsEqual(job.Definition, current.Definition) {
 			return ErrJobDefinitionChanged
 		}
 
@@ -92,6 +92,18 @@ func containsVersion(versions []int64, version int64) bool {
 		}
 	}
 	return false
+}
+
+// definitionsEqual compares the immutable definition. An omitted extensions
+// map and an explicitly empty one are equivalent.
+func definitionsEqual(a, b pm.MeasurementJobRequest) bool {
+	if a.Extensions != nil && len(*a.Extensions) == 0 {
+		a.Extensions = nil
+	}
+	if b.Extensions != nil && len(*b.Extensions) == 0 {
+		b.Extensions = nil
+	}
+	return reflect.DeepEqual(a, b)
 }
 
 func (r *PerformanceRepository) getJobForUpdate(ctx context.Context, id uuid.UUID) (*models.MeasurementJob, error) {
@@ -214,6 +226,8 @@ func (r *PerformanceRepository) ApplyDueJobTransitions(ctx context.Context) (int
 			sm.From(job.TableName()),
 			sm.Where(psql.And(
 				psql.Not(psql.Quote("preinstalled")),
+				// These raw predicates are constants; no caller input is
+				// interpolated into them.
 				psql.Raw("suspension IS NOT NULL"),
 				psql.Raw("state IN ('ACTIVE', 'SUSPENDED')"),
 			)),
@@ -234,8 +248,9 @@ func (r *PerformanceRepository) ApplyDueJobTransitions(ctx context.Context) (int
 		locked := PerformanceRepository{Db: tx}
 		for _, current := range jobs {
 			if !validWindow(current.Suspension) {
-				slog.DebugContext(ctx, "Skipped job with an invalid suspension window",
-					slog.String("jobId", current.ID.String()))
+				slog.WarnContext(ctx, "Skipped job with an invalid suspension window",
+					slog.String("jobId", current.ID.String()),
+					slog.String("state", string(current.State)))
 				continue
 			}
 			desired, due := dueTransition(current, now)
