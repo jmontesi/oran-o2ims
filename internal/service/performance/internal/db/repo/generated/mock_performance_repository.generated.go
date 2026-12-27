@@ -59,6 +59,21 @@ func (mr *MockRepositoryMockRecorder) AdvanceSubscriptionCursor(ctx, id, sequenc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdvanceSubscriptionCursor", reflect.TypeOf((*MockRepository)(nil).AdvanceSubscriptionCursor), ctx, id, sequenceID)
 }
 
+// ApplyDueJobTransitions mocks base method.
+func (m *MockRepository) ApplyDueJobTransitions(ctx context.Context) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApplyDueJobTransitions", ctx)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ApplyDueJobTransitions indicates an expected call of ApplyDueJobTransitions.
+func (mr *MockRepositoryMockRecorder) ApplyDueJobTransitions(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyDueJobTransitions", reflect.TypeOf((*MockRepository)(nil).ApplyDueJobTransitions), ctx)
+}
+
 // CreateJob mocks base method.
 func (m *MockRepository) CreateJob(arg0 context.Context, arg1 models.MeasurementJob) (*models.MeasurementJob, error) {
 	m.ctrl.T.Helper()

@@ -138,15 +138,20 @@ func jobColumns() []any {
 // pgx's default JSON decoding rounds large integers in the extensions map.
 func readJob(row pgx.CollectableRow) (models.MeasurementJob, error) {
 	var job models.MeasurementJob
-	var definition []byte
+	var definition, suspension []byte
 	if err := row.Scan(&job.ID, &job.Version, &definition, &job.State, &job.Status,
-		&job.Preinstalled, &job.Suspension, &job.LastActiveAt); err != nil {
+		&job.Preinstalled, &suspension, &job.LastActiveAt); err != nil {
 		return job, fmt.Errorf("scan measurement job: %w", err)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(definition))
 	decoder.UseNumber()
 	if err := decoder.Decode(&job.Definition); err != nil {
 		return job, fmt.Errorf("decode job definition: %w", err)
+	}
+	if len(suspension) > 0 {
+		if err := json.Unmarshal(suspension, &job.Suspension); err != nil {
+			return job, fmt.Errorf("decode job suspension: %w", err)
+		}
 	}
 	return job, nil
 }
