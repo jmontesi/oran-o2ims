@@ -43,6 +43,7 @@ func (w *Worker) RunCleanup(ctx context.Context) error {
 
 // Start runs cleanup immediately and on each tick until the context is canceled.
 func (w *Worker) Start(ctx context.Context, interval time.Duration) {
+	slog.InfoContext(ctx, "Starting measurement job cleanup", slog.Duration("interval", interval))
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
@@ -51,6 +52,7 @@ func (w *Worker) Start(ctx context.Context, interval time.Duration) {
 		}
 		select {
 		case <-ctx.Done():
+			slog.InfoContext(ctx, "Stopping measurement job cleanup")
 			return
 		case <-ticker.C:
 		}

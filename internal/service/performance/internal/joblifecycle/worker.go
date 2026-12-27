@@ -44,6 +44,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 // Start runs one pass immediately and then on each tick until the context is
 // canceled. Failures are logged and retried on the next tick.
 func (w *Worker) Start(ctx context.Context, interval time.Duration) {
+	slog.InfoContext(ctx, "Starting scheduled job transitions", slog.Duration("interval", interval))
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
@@ -52,6 +53,7 @@ func (w *Worker) Start(ctx context.Context, interval time.Duration) {
 		}
 		select {
 		case <-ctx.Done():
+			slog.InfoContext(ctx, "Stopping scheduled job transitions")
 			return
 		case <-ticker.C:
 		}
