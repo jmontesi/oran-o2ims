@@ -569,3 +569,207 @@ func TestUpdateJobTreatsEmptyAndOmittedExtensionsAsEqual(t *testing.T) {
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(saved.Status).To(Equal(pm.DEGRADED))
 }
+
+const (
+	defBase = `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"}}`
+	defSite = `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"site":{"name":"east","rack":"A"}}}`
+)
+
+func definitionRow(id uuid.UUID, version int64, definition string) *pgxmock.Rows {
+	return pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"}).
+		AddRow(id, version, []byte(definition), pm.ACTIVE, pm.RUNNING, false, nil, nil)
+}
+
+func expectJobPatch(pool pgxmock.PgxPoolIface, id uuid.UUID, current, updated *pgxmock.Rows) {
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).WillReturnRows(current)
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), id).
+		WillReturnRows(updated)
+	pool.ExpectCommit()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+}
+
+func TestPatchJobMergesDefinition(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	merged := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"site":{"name":"east","rack":"B"}}}`
+	expectJobPatch(pool, id,
+		definitionRow(id, 1, defSite),
+		definitionRow(id, 2, merged))
+
+	saved, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"extensions":{"site":{"rack":"B"}}}`), 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(saved.Version).To(Equal(int64(2)))
+	site := (*saved.Definition.Extensions)["site"].(map[string]any)
+	g.Expect(site).To(Equal(map[string]any{"name": "east", "rack": "B"}))
+}
+
+func TestPatchJobRemovesNullKeysAndPreservesOmitted(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	current := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"a":1,"b":2}}`
+	updated := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"a":1}}`
+	expectJobPatch(pool, id,
+		definitionRow(id, 1, current),
+		definitionRow(id, 2, updated))
+
+	saved, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"extensions":{"b":null}}`), 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(*saved.Definition.Extensions).To(Equal(map[string]any{"a": json.Number("1")}))
+}
+
+func TestPatchJobPreservesLargeNumbers(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	current := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"id":9007199254740993}}`
+	updated := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpu"},"extensions":{"id":9007199254740993,"other":"x"}}`
+	expectJobPatch(pool, id,
+		definitionRow(id, 1, current),
+		definitionRow(id, 2, updated))
+
+	saved, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"extensions":{"other":"x"}}`), 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect((*saved.Definition.Extensions)["id"]).To(Equal(json.Number("9007199254740993")))
+	g.Expect((*saved.Definition.Extensions)["other"]).To(Equal("x"))
+}
+
+func TestPatchJobNoOpPreservesVersion(t *testing.T) {
+	for _, patch := range []string{`{}`, `{"collectionInterval":300}`} {
+		t.Run(patch, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			id := uuid.New()
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(definitionRow(id, 1, defBase))
+			pool.ExpectCommit()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			saved, err := r.PatchJob(t.Context(), id, json.RawMessage(patch), 1)
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(saved.Version).To(Equal(int64(1)))
+		})
+	}
+}
+
+func TestPatchJobRejectsInvalidPatch(t *testing.T) {
+	for _, patch := range []string{`null`, `[]`, `{`, `{} {}`} {
+		t.Run(patch, func(t *testing.T) {
+			g := NewWithT(t)
+			r, _ := configRepository(t)
+			_, err := r.PatchJob(t.Context(), uuid.New(), json.RawMessage(patch))
+			g.Expect(err).To(MatchError(repo.ErrInvalidJobPatch))
+		})
+	}
+}
+
+func TestPatchJobRejectsUnknownAndLifecycleFields(t *testing.T) {
+	patches := []string{
+		`{"state":"SUSPENDED"}`,
+		`{"id":"11111111-1111-1111-1111-111111111111"}`,
+		`{"version":2}`,
+		`{"unknown":1}`,
+		`{"resourceScopeCriteria":{"unknown":true}}`,
+	}
+	for _, patch := range patches {
+		t.Run(patch, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			id := uuid.New()
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+			pool.ExpectRollback()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			_, err := r.PatchJob(t.Context(), id, json.RawMessage(patch), 1)
+			g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
+		})
+	}
+}
+
+func TestPatchJobRejectsInvalidDefinition(t *testing.T) {
+	patches := []string{
+		`{"collectionInterval":0}`,
+		`{"collectionInterval":null}`,
+		`{"measurementSelectionCriteria":null}`,
+	}
+	for _, patch := range patches {
+		t.Run(patch, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			id := uuid.New()
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+			pool.ExpectRollback()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			_, err := r.PatchJob(t.Context(), id, json.RawMessage(patch), 1)
+			g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
+		})
+	}
+}
+
+func TestPatchJobRejectsPreinstalled(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, true, nil, nil))
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"collectionInterval":600}`), 1)
+	g.Expect(errors.Is(err, repo.ErrPreinstalledJob)).To(BeTrue(), "%v", err)
+}
+
+func TestPatchJobRejectsStaleVersion(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 2, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"collectionInterval":600}`), 1)
+	g.Expect(errors.Is(err, repo.ErrPreconditionFailed)).To(BeTrue(), "%v", err)
+}
+
+func TestPatchJobRequiresExistingJob(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).WillReturnRows(jobRows())
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"collectionInterval":600}`), 1)
+	g.Expect(errors.Is(err, svcutils.ErrNotFound)).To(BeTrue(), "%v", err)
+}
+
+func TestPatchJobRollsBackOnFailure(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	failure := errors.New("update failed")
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), id).
+		WillReturnError(failure)
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.PatchJob(t.Context(), id, json.RawMessage(`{"collectionInterval":600}`), 1)
+	g.Expect(err).To(MatchError(failure))
+}

@@ -217,6 +217,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("job lifecycle", func(t *testing.T) {
 		testJobLifecycle(t, pool)
 	})
+	t.Run("job patch", func(t *testing.T) {
+		testJobPatch(t, pool)
+	})
 	t.Run("scheduled job transitions", func(t *testing.T) {
 		testScheduledJobTransitions(t, pool)
 	})
