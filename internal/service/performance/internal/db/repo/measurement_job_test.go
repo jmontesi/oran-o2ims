@@ -502,12 +502,14 @@ func TestApplyDueJobTransitionsSkipsInvalidRows(t *testing.T) {
 	r, pool := configRepository(t)
 	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
 	startPast := now.Add(-time.Hour)
+	endBeforeStart := now.Add(-2 * time.Hour)
 	valid := uuid.New()
-	preinstalled := uuid.New()
+	malformed := uuid.New()
 
 	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
 	addLifecycleRow(rows, valid, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
-	addLifecycleRow(rows, preinstalled, 1, pm.ACTIVE, pm.RUNNING, true, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, malformed, 3, pm.SUSPENDED, pm.IDLE, false,
+		&pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endBeforeStart}, &startPast)
 
 	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
 	pool.ExpectBegin()

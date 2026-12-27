@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"time"
 
@@ -232,6 +233,11 @@ func (r *PerformanceRepository) ApplyDueJobTransitions(ctx context.Context) (int
 		}
 		locked := PerformanceRepository{Db: tx}
 		for _, current := range jobs {
+			if !validWindow(current.Suspension) {
+				slog.DebugContext(ctx, "Skipped job with an invalid suspension window",
+					slog.String("jobId", current.ID.String()))
+				continue
+			}
 			desired, due := dueTransition(current, now)
 			if !due {
 				continue
@@ -239,6 +245,8 @@ func (r *PerformanceRepository) ApplyDueJobTransitions(ctx context.Context) (int
 			next, action, err := nextLifecycle(current, desired)
 			if err != nil {
 				// A malformed row must not stall every other job.
+				slog.DebugContext(ctx, "Skipped job with an invalid lifecycle transition",
+					slog.String("jobId", current.ID.String()), slog.Any("error", err))
 				continue
 			}
 			if _, err := locked.updateJobLifecycle(ctx, next, action, now); err != nil {

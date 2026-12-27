@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package db_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -271,6 +272,9 @@ func testScheduledJobTransitions(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(got.Status).To(Equal(pm.RUNNING))
 	g.Expect(got.Suspension).To(BeNil())
 	g.Expect(got.LastActiveAt).To(BeNil())
+	var suspensionIsNull bool
+	requireDatabaseSuccess(t, pool.QueryRow(ctx, "SELECT suspension IS NULL FROM measurement_job WHERE id = $1", id).Scan(&suspensionIsNull))
+	g.Expect(suspensionIsNull).To(BeTrue(), "resume must store SQL NULL, not JSONB null")
 
 	// A window that fully passed while the job stayed active is not replayed.
 	missedID := uuid.New()
@@ -291,41 +295,76 @@ func testScheduledJobTransitions(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(got.State).To(Equal(pm.ACTIVE))
 	g.Expect(got.LastActiveAt).To(BeNil())
 
-	// Two replicas race for the same due job; only one transition applies.
-	raceID := uuid.New()
-	raceJob, err := r.CreateJob(ctx, lifecycleTestJob(raceID, false))
+	// A malformed stored window is skipped, not replayed.
+	malformedID := uuid.New()
+	malformed, err := r.CreateJob(ctx, lifecycleTestJob(malformedID, false))
 	requireDatabaseSuccess(t, err)
-	_, err = pool.Exec(ctx, `UPDATE measurement_job SET suspension = jsonb_build_object('startTime', to_jsonb($2::timestamptz)) WHERE id = $1`,
-		raceID, time.Now().Add(-time.Minute))
+	_, err = pool.Exec(ctx, `
+		UPDATE measurement_job
+		SET state = 'SUSPENDED', status = 'IDLE',
+			suspension = jsonb_build_object('startTime', to_jsonb($2::timestamptz), 'endTime', to_jsonb($3::timestamptz))
+		WHERE id = $1`, malformedID, time.Now().Add(-time.Hour), time.Now().Add(-2*time.Hour))
 	requireDatabaseSuccess(t, err)
-	conn1, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	count, err = r.ApplyDueJobTransitions(ctx)
 	requireDatabaseSuccess(t, err)
-	defer func() { requireDatabaseSuccess(t, conn1.Close(ctx)) }()
-	conn2, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
-	requireDatabaseSuccess(t, err)
-	defer func() { requireDatabaseSuccess(t, conn2.Close(ctx)) }()
-	startRace := make(chan struct{})
-	counts := make(chan int, 2)
-	errs := make(chan error, 2)
-	for _, conn := range []*pgx.Conn{conn1, conn2} {
-		go func() {
-			<-startRace
-			count, err := (&repo.PerformanceRepository{Db: conn}).ApplyDueJobTransitions(ctx)
-			counts <- count
-			errs <- err
-		}()
-	}
-	close(startRace)
-	total := 0
-	for range 2 {
-		requireDatabaseSuccess(t, <-errs)
-		total += <-counts
-	}
-	g.Expect(total).To(Equal(1))
-	got, err = r.GetJob(ctx, raceID)
+	g.Expect(count).To(BeZero())
+	got, err = r.GetJob(ctx, malformedID)
 	requireDatabaseSuccess(t, err)
 	g.Expect(got.State).To(Equal(pm.SUSPENDED))
-	g.Expect(got.Version).To(Equal(raceJob.Version + 1))
+	g.Expect(got.Version).To(Equal(malformed.Version))
+}
+
+func testDueTransitionLocking(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	g := NewWithT(t)
+	r := &repo.PerformanceRepository{Db: pool}
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
+		requireDatabaseSuccess(t, err)
+	}()
+
+	id := uuid.New()
+	created, err := r.CreateJob(ctx, lifecycleTestJob(id, false))
+	requireDatabaseSuccess(t, err)
+	_, err = pool.Exec(ctx, `UPDATE measurement_job SET suspension = jsonb_build_object('startTime', to_jsonb($2::timestamptz)) WHERE id = $1`,
+		id, time.Now().Add(-time.Minute))
+	requireDatabaseSuccess(t, err)
+
+	// Hold the row lock in one connection. A competing pass must skip it
+	// without blocking rather than wait for the lock.
+	tx, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	var locked uuid.UUID
+	requireDatabaseSuccess(t, tx.QueryRow(ctx, "SELECT id FROM measurement_job WHERE id = $1 FOR UPDATE", id).Scan(&locked))
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	requireDatabaseSuccess(t, err)
+	defer func() { requireDatabaseSuccess(t, conn.Close(ctx)) }()
+	lockCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	count, err := (&repo.PerformanceRepository{Db: conn}).ApplyDueJobTransitions(lockCtx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(count).To(BeZero())
+	requireDatabaseSuccess(t, tx.Rollback(ctx))
+
+	// Once released, the next pass applies the transition.
+	count, err = (&repo.PerformanceRepository{Db: conn}).ApplyDueJobTransitions(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(count).To(Equal(1))
+	got, err := r.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.State).To(Equal(pm.SUSPENDED))
+	g.Expect(got.Version).To(Equal(created.Version + 1))
+
+	// A start-only window stays suspended on later passes.
+	count, err = r.ApplyDueJobTransitions(ctx)
+	requireDatabaseSuccess(t, err)
+	g.Expect(count).To(BeZero())
+	got, err = r.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.State).To(Equal(pm.SUSPENDED))
+	g.Expect(got.Status).To(Equal(pm.IDLE))
+	g.Expect(got.Version).To(Equal(created.Version + 1))
 }
 
 func testLifecycleCleanup(t *testing.T, pool *pgxpool.Pool) {

@@ -223,6 +223,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("lifecycle cleanup", func(t *testing.T) {
 		testLifecycleCleanup(t, pool)
 	})
+	t.Run("due transition locking", func(t *testing.T) {
+		testDueTransitionLocking(t, pool)
+	})
 
 	t.Run("virtual job bookkeeping and addressed outbox", func(t *testing.T) {
 		jobID, typeID, definitionID, subID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
