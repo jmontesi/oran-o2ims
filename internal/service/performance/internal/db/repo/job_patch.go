@@ -78,11 +78,7 @@ func (r *PerformanceRepository) PatchJob(ctx context.Context, id uuid.UUID, patc
 		if err != nil {
 			return err
 		}
-		mergedMap, err := definitionMap(current.Definition)
-		if err != nil {
-			return err
-		}
-		merged := svcutils.MergePatchMap(mergedMap, patchMap)
+		merged := svcutils.MergePatchMap(cloneJSONObject(currentMap), patchMap)
 		if jsonEqual(currentMap, merged) {
 			updated = current
 			return nil
@@ -187,6 +183,23 @@ func jsonNumbersEqual(a, b json.Number) bool {
 		return a.String() == b.String()
 	}
 	return ra.Cmp(rb) == 0
+}
+
+// cloneJSONObject copies the maps that MergePatchMap mutates. Arrays are
+// replaced rather than mutated, so a shallow copy is enough for them.
+func cloneJSONObject(object map[string]any) map[string]any {
+	clone := make(map[string]any, len(object))
+	for key, value := range object {
+		switch value := value.(type) {
+		case map[string]any:
+			clone[key] = cloneJSONObject(value)
+		case []any:
+			clone[key] = append([]any(nil), value...)
+		default:
+			clone[key] = value
+		}
+	}
+	return clone
 }
 
 // definitionMap converts a stored definition into a JSON object with numbers

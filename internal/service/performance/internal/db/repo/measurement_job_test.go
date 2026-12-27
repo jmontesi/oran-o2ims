@@ -700,6 +700,8 @@ func TestPatchJobRejectsUnknownAndLifecycleFields(t *testing.T) {
 	for _, patch := range patches {
 		t.Run(patch, func(t *testing.T) {
 			g := NewWithT(t)
+			// No database expectations: any query would fail the test, proving
+			// the forbidden key is rejected before the transaction.
 			r, _ := configRepository(t)
 			_, err := r.PatchJob(t.Context(), uuid.New(), json.RawMessage(patch), 1)
 			g.Expect(errors.Is(err, repo.ErrInvalidJobPatch)).To(BeTrue(), "%v", err)
@@ -878,4 +880,39 @@ func TestPatchJobReplacesArrays(t *testing.T) {
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(saved.Version).To(Equal(int64(2)))
 	g.Expect((*written.Extensions)["racks"]).To(Equal([]any{"C"}))
+}
+
+func TestPatchJobPreservesSelectionCriteriaKeys(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	updated := `{"collectionInterval":300,"measurementSelectionCriteria":{"measurementGroup":"cpu","measurementName":"cpu"}}`
+	var written pm.MeasurementJobRequest
+	expectJobPatch(pool, id,
+		definitionRow(id, 1, defBase),
+		definitionRow(id, 2, updated),
+		&written)
+
+	saved, err := r.PatchJob(t.Context(), id,
+		json.RawMessage(`{"measurementSelectionCriteria":{"measurementGroup":"cpu","measurementName":"cpu"}}`), 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(saved.Version).To(Equal(int64(2)))
+	g.Expect(written.MeasurementSelectionCriteria).To(Equal(pm.MeasurementSelectionCriteria{
+		"measurementGroup": "cpu", "measurementName": "cpu",
+	}))
+}
+
+func TestPatchJobRejectsNonStringSelectionCriteria(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.PatchJob(t.Context(), id,
+		json.RawMessage(`{"measurementSelectionCriteria":{"unknown":true}}`), 1)
+	g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
 }

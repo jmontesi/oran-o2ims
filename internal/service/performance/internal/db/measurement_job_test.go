@@ -552,12 +552,22 @@ func testJobPatch(t *testing.T, pool *pgxpool.Pool) {
 	requireDatabaseSuccess(t, err)
 	g.Expect(saved.Version).To(Equal(int64(4)))
 
+	// Removing extensions clears the key rather than leaving an empty object.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":null}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(5)))
+	g.Expect(saved.Definition.Extensions).To(BeNil())
+	var extensionsAbsent bool
+	requireDatabaseSuccess(t, pool.QueryRow(ctx,
+		"SELECT definition->'extensions' IS NULL FROM measurement_job WHERE id = $1", id).Scan(&extensionsAbsent))
+	g.Expect(extensionsAbsent).To(BeTrue())
+
 	// A stale writer cannot overwrite the newer definition.
 	_, err = r.PatchJob(ctx, id, json.RawMessage(`{"collectionInterval":600}`), 1)
 	g.Expect(errors.Is(err, repo.ErrPreconditionFailed)).To(BeTrue(), "%v", err)
 	got, err = r.GetJob(ctx, id)
 	requireDatabaseSuccess(t, err)
-	g.Expect(got.Version).To(Equal(int64(4)))
+	g.Expect(got.Version).To(Equal(int64(5)))
 	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
 
 	// An invalid definition is rejected without a partial write.
@@ -565,7 +575,7 @@ func testJobPatch(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
 	got, err = r.GetJob(ctx, id)
 	requireDatabaseSuccess(t, err)
-	g.Expect(got.Version).To(Equal(int64(4)))
+	g.Expect(got.Version).To(Equal(int64(5)))
 	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
 
 	preID := uuid.New()
