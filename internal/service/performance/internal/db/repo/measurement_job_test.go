@@ -452,13 +452,13 @@ func TestUpdateJobRollsBackOnFailure(t *testing.T) {
 }
 
 func addLifecycleRow(rows *pgxmock.Rows, id uuid.UUID, version int64, state pm.JobState, status pm.JobStatus,
-	preinstalled bool, suspension *pm.MeasurementJobSuspendRequest, lastActive *time.Time) {
+	suspension *pm.MeasurementJobSuspendRequest, lastActive *time.Time) {
 	var suspensionJSON []byte
 	if suspension != nil {
 		suspensionJSON, _ = json.Marshal(suspension)
 	}
 	rows.AddRow(id, version, []byte(`{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpuUtilization"}}`),
-		state, status, preinstalled, suspensionJSON, lastActive)
+		state, status, false, suspensionJSON, lastActive)
 }
 
 func TestApplyDueJobTransitions(t *testing.T) {
@@ -474,10 +474,10 @@ func TestApplyDueJobTransitions(t *testing.T) {
 	notYet := uuid.New()
 
 	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
-	addLifecycleRow(rows, activeDue, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
-	addLifecycleRow(rows, missed, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, nil)
-	addLifecycleRow(rows, resumeDue, 3, pm.SUSPENDED, pm.IDLE, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, &startPast)
-	addLifecycleRow(rows, notYet, 1, pm.SUSPENDED, pm.IDLE, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endFuture}, &startPast)
+	addLifecycleRow(rows, activeDue, 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, missed, 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, nil)
+	addLifecycleRow(rows, resumeDue, 3, pm.SUSPENDED, pm.IDLE, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, &startPast)
+	addLifecycleRow(rows, notYet, 1, pm.SUSPENDED, pm.IDLE, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endFuture}, &startPast)
 
 	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
 	pool.ExpectBegin()
@@ -507,8 +507,8 @@ func TestApplyDueJobTransitionsSkipsInvalidRows(t *testing.T) {
 	malformed := uuid.New()
 
 	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
-	addLifecycleRow(rows, valid, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
-	addLifecycleRow(rows, malformed, 3, pm.SUSPENDED, pm.IDLE, false,
+	addLifecycleRow(rows, valid, 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, malformed, 3, pm.SUSPENDED, pm.IDLE,
 		&pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endBeforeStart}, &startPast)
 
 	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
@@ -535,7 +535,7 @@ func TestApplyDueJobTransitionsRollsBackOnFailure(t *testing.T) {
 	failure := errors.New("update failed")
 
 	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
-	addLifecycleRow(rows, id, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, id, 1, pm.ACTIVE, pm.RUNNING, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
 
 	pool.ExpectBegin()
 	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(now))
