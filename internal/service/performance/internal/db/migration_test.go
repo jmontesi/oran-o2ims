@@ -214,6 +214,15 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("measurement job persistence", func(t *testing.T) {
 		testMeasurementJobs(t, pool)
 	})
+	t.Run("job lifecycle", func(t *testing.T) {
+		testJobLifecycle(t, pool)
+	})
+	t.Run("scheduled job transitions", func(t *testing.T) {
+		testScheduledJobTransitions(t, pool)
+	})
+	t.Run("lifecycle cleanup", func(t *testing.T) {
+		testLifecycleCleanup(t, pool)
+	})
 
 	t.Run("virtual job bookkeeping and addressed outbox", func(t *testing.T) {
 		jobID, typeID, definitionID, subID := uuid.New(), uuid.New(), uuid.New(), uuid.New()

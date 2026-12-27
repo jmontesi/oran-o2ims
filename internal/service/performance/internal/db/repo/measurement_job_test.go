@@ -7,10 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package repo_test
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	. "github.com/onsi/gomega"
 	"github.com/pashagolub/pgxmock/v6"
 
@@ -19,6 +22,35 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 )
+
+func testJobDefinition() pm.MeasurementJobRequest {
+	return pm.MeasurementJobRequest{
+		CollectionInterval:           300,
+		MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "cpuUtilization"},
+	}
+}
+
+func lifecycleRow(id uuid.UUID, version int64, state pm.JobState, status pm.JobStatus, preinstalled bool,
+	suspension *pm.MeasurementJobSuspendRequest, lastActive *time.Time) *pgxmock.Rows {
+	var suspensionJSON []byte
+	if suspension != nil {
+		suspensionJSON, _ = json.Marshal(suspension)
+	}
+	return pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"}).
+		AddRow(id, version, []byte(`{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpuUtilization"}}`),
+			state, status, preinstalled, suspensionJSON, lastActive)
+}
+
+func expectJobUpdate(pool pgxmock.PgxPoolIface, id uuid.UUID, current, updated *pgxmock.Rows, now time.Time) {
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).WillReturnRows(current)
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(now))
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), id).
+		WillReturnRows(updated)
+	pool.ExpectCommit()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+}
 
 func jobRows(ids ...uuid.UUID) *pgxmock.Rows {
 	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
@@ -132,4 +164,387 @@ func TestReadJobRejectsMalformedRows(t *testing.T) {
 	pool.ExpectQuery("SELECT .* FROM measurement_job").WillReturnRows(rows)
 	_, err = r.ListJobs(t.Context(), repo.PageRequest{})
 	g.Expect(err).To(MatchError(ContainSubstring("decode job definition")))
+}
+
+func TestUpdateJobTransitions(t *testing.T) {
+	id := uuid.New()
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	stopped := now.Add(-time.Hour)
+	window := &pm.MeasurementJobSuspendRequest{StartTime: &now}
+
+	tests := []struct {
+		name     string
+		version  int64
+		current  *pgxmock.Rows
+		desired  models.MeasurementJob
+		updated  *pgxmock.Rows
+		expected models.MeasurementJob
+	}{
+		{
+			name:    "evaluation updates status",
+			version: 1,
+			current: lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil),
+			desired: models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.DEGRADED},
+			updated: lifecycleRow(id, 2, pm.ACTIVE, pm.DEGRADED, false, nil, nil),
+			expected: models.MeasurementJob{ID: id, Version: 2, Definition: testJobDefinition(),
+				State: pm.ACTIVE, Status: pm.DEGRADED},
+		},
+		{
+			name:    "suspend records the actual stop time",
+			version: 1,
+			current: lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil),
+			desired: models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.IDLE},
+			updated: lifecycleRow(id, 2, pm.SUSPENDED, pm.IDLE, false, nil, &now),
+			expected: models.MeasurementJob{ID: id, Version: 2, Definition: testJobDefinition(),
+				State: pm.SUSPENDED, Status: pm.IDLE, LastActiveAt: &now},
+		},
+		{
+			name:    "a repeated suspension preserves the stop time",
+			version: 3,
+			current: lifecycleRow(id, 3, pm.SUSPENDED, pm.IDLE, false, nil, &stopped),
+			desired: models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.IDLE, Suspension: window},
+			updated: lifecycleRow(id, 4, pm.SUSPENDED, pm.IDLE, false, window, &stopped),
+			expected: models.MeasurementJob{ID: id, Version: 4, Definition: testJobDefinition(),
+				State: pm.SUSPENDED, Status: pm.IDLE, Suspension: window, LastActiveAt: &stopped},
+		},
+		{
+			name:    "resume clears the window and stop time",
+			version: 3,
+			current: lifecycleRow(id, 3, pm.SUSPENDED, pm.IDLE, false, window, &stopped),
+			desired: models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.RUNNING},
+			updated: lifecycleRow(id, 4, pm.ACTIVE, pm.RUNNING, false, nil, nil),
+			expected: models.MeasurementJob{ID: id, Version: 4, Definition: testJobDefinition(),
+				State: pm.ACTIVE, Status: pm.RUNNING},
+		},
+		{
+			name:    "deprecation preserves the stop time",
+			version: 3,
+			current: lifecycleRow(id, 3, pm.SUSPENDED, pm.IDLE, false, window, &stopped),
+			desired: models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.DEPRECATED, Status: pm.PENDINGDELETE},
+			updated: lifecycleRow(id, 4, pm.DEPRECATED, pm.PENDINGDELETE, false, nil, &stopped),
+			expected: models.MeasurementJob{ID: id, Version: 4, Definition: testJobDefinition(),
+				State: pm.DEPRECATED, Status: pm.PENDINGDELETE, LastActiveAt: &stopped},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			expectJobUpdate(pool, id, tt.current, tt.updated, now)
+			saved, err := r.UpdateJob(t.Context(), tt.desired, tt.version)
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(*saved).To(Equal(tt.expected))
+		})
+	}
+}
+
+func TestUpdateJobRejectsStaleVersion(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 2, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.UpdateJob(t.Context(), models.MeasurementJob{ID: id, Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.IDLE}, 1)
+	g.Expect(err).To(MatchError(repo.ErrPreconditionFailed))
+}
+
+func TestUpdateJobRequiresExistingJob(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).WillReturnRows(jobRows())
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.UpdateJob(t.Context(), models.MeasurementJob{ID: id, Definition: testJobDefinition()})
+	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
+}
+
+func TestUpdateJobRejectsInvalidTransitions(t *testing.T) {
+	start := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	end := start.Add(-time.Hour)
+	invalidWindow := &pm.MeasurementJobSuspendRequest{StartTime: &start, EndTime: &end}
+	tests := []struct {
+		name    string
+		state   pm.JobState
+		status  pm.JobStatus
+		desired models.MeasurementJob
+	}{
+		{
+			name:    "active cannot be deprecated",
+			state:   pm.ACTIVE,
+			status:  pm.RUNNING,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.DEPRECATED, Status: pm.PENDINGDELETE},
+		},
+		{
+			name:    "deprecated is terminal",
+			state:   pm.DEPRECATED,
+			status:  pm.PENDINGDELETE,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.RUNNING},
+		},
+		{
+			name:    "suspend requires idle status",
+			state:   pm.ACTIVE,
+			status:  pm.RUNNING,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.RUNNING},
+		},
+		{
+			name:    "resume requires running status",
+			state:   pm.SUSPENDED,
+			status:  pm.IDLE,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.DEGRADED},
+		},
+		{
+			name:    "window must end after it starts",
+			state:   pm.ACTIVE,
+			status:  pm.RUNNING,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.RUNNING, Suspension: invalidWindow},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			id := uuid.New()
+			tt.desired.ID = id
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(lifecycleRow(id, 1, tt.state, tt.status, false, nil, nil))
+			pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(start))
+			pool.ExpectRollback()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			_, err := r.UpdateJob(t.Context(), tt.desired)
+			g.Expect(err).To(MatchError(repo.ErrInvalidJobTransition))
+		})
+	}
+}
+
+func TestUpdateJobProtectsPreinstalledJobs(t *testing.T) {
+	id := uuid.New()
+	tests := []struct {
+		name    string
+		clock   bool
+		desired models.MeasurementJob
+	}{
+		{
+			name:    "suspend",
+			clock:   true,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.IDLE, Preinstalled: true},
+		},
+		{
+			name:    "deprecate",
+			clock:   true,
+			desired: models.MeasurementJob{Definition: testJobDefinition(), State: pm.DEPRECATED, Status: pm.PENDINGDELETE, Preinstalled: true},
+		},
+		{
+			name: "definition change",
+			desired: models.MeasurementJob{
+				Definition:   pm.MeasurementJobRequest{CollectionInterval: 60, MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "other"}},
+				State:        pm.ACTIVE,
+				Status:       pm.RUNNING,
+				Preinstalled: true,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			tt.desired.ID = id
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, true, nil, nil))
+			if tt.clock {
+				pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").
+					WillReturnRows(pool.NewRows([]string{"now"}).AddRow(time.Now()))
+			}
+			pool.ExpectRollback()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			_, err := r.UpdateJob(t.Context(), tt.desired)
+			g.Expect(err).To(MatchError(repo.ErrPreinstalledJob))
+		})
+	}
+}
+
+func TestUpdateJobAllowsPreinstalledStatusUpdates(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	expectJobUpdate(pool, id,
+		lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, true, nil, nil),
+		lifecycleRow(id, 2, pm.ACTIVE, pm.DEGRADED, true, nil, nil), now)
+
+	saved, err := r.UpdateJob(t.Context(), models.MeasurementJob{
+		ID: id, Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.DEGRADED, Preinstalled: true,
+	}, 1)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(saved.Status).To(Equal(pm.DEGRADED))
+	g.Expect(saved.Version).To(Equal(int64(2)))
+}
+
+func TestUpdateJobRejectsDefinitionChange(t *testing.T) {
+	id := uuid.New()
+	tests := []struct {
+		name    string
+		desired models.MeasurementJob
+	}{
+		{
+			name: "definition",
+			desired: models.MeasurementJob{
+				Definition: pm.MeasurementJobRequest{CollectionInterval: 60, MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "other"}},
+				State:      pm.ACTIVE,
+				Status:     pm.RUNNING,
+			},
+		},
+		{
+			name: "preinstalled flag",
+			desired: models.MeasurementJob{
+				Definition: testJobDefinition(), State: pm.ACTIVE, Status: pm.RUNNING, Preinstalled: true,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			r, pool := configRepository(t)
+			tt.desired.ID = id
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+				WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+			pool.ExpectRollback()
+			pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+			_, err := r.UpdateJob(t.Context(), tt.desired)
+			g.Expect(err).To(MatchError(repo.ErrJobDefinitionChanged))
+		})
+	}
+}
+
+func TestUpdateJobRollsBackOnFailure(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	id := uuid.New()
+	failure := errors.New("update failed")
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WithArgs(id).
+		WillReturnRows(lifecycleRow(id, 1, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").
+		WillReturnRows(pool.NewRows([]string{"now"}).AddRow(time.Now()))
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), id).
+		WillReturnError(failure)
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := r.UpdateJob(t.Context(), models.MeasurementJob{
+		ID: id, Definition: testJobDefinition(), State: pm.SUSPENDED, Status: pm.IDLE,
+	})
+	g.Expect(err).To(MatchError(failure))
+}
+
+func addLifecycleRow(rows *pgxmock.Rows, id uuid.UUID, version int64, state pm.JobState, status pm.JobStatus,
+	preinstalled bool, suspension *pm.MeasurementJobSuspendRequest, lastActive *time.Time) {
+	var suspensionJSON []byte
+	if suspension != nil {
+		suspensionJSON, _ = json.Marshal(suspension)
+	}
+	rows.AddRow(id, version, []byte(`{"collectionInterval":300,"measurementSelectionCriteria":{"measurementName":"cpuUtilization"}}`),
+		state, status, preinstalled, suspensionJSON, lastActive)
+}
+
+func TestApplyDueJobTransitions(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	startPast := now.Add(-time.Hour)
+	endPast := now.Add(-time.Minute)
+	endFuture := now.Add(time.Hour)
+	activeDue := uuid.New()
+	missed := uuid.New()
+	resumeDue := uuid.New()
+	notYet := uuid.New()
+
+	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
+	addLifecycleRow(rows, activeDue, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, missed, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, nil)
+	addLifecycleRow(rows, resumeDue, 3, pm.SUSPENDED, pm.IDLE, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endPast}, &startPast)
+	addLifecycleRow(rows, notYet, 1, pm.SUSPENDED, pm.IDLE, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast, EndTime: &endFuture}, &startPast)
+
+	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(now))
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WillReturnRows(rows)
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), activeDue).
+		WillReturnRows(lifecycleRow(activeDue, 2, pm.SUSPENDED, pm.IDLE, false, suspended, &now))
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), resumeDue).
+		WillReturnRows(lifecycleRow(resumeDue, 4, pm.ACTIVE, pm.RUNNING, false, nil, nil))
+	pool.ExpectCommit()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	count, err := r.ApplyDueJobTransitions(t.Context())
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(count).To(Equal(2))
+}
+
+func TestApplyDueJobTransitionsSkipsInvalidRows(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	startPast := now.Add(-time.Hour)
+	valid := uuid.New()
+	preinstalled := uuid.New()
+
+	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
+	addLifecycleRow(rows, valid, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+	addLifecycleRow(rows, preinstalled, 1, pm.ACTIVE, pm.RUNNING, true, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+
+	suspended := &pm.MeasurementJobSuspendRequest{StartTime: &startPast}
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(now))
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WillReturnRows(rows)
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), valid).
+		WillReturnRows(lifecycleRow(valid, 2, pm.SUSPENDED, pm.IDLE, false, suspended, &now))
+	pool.ExpectCommit()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	count, err := r.ApplyDueJobTransitions(t.Context())
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(count).To(Equal(1))
+}
+
+func TestApplyDueJobTransitionsRollsBackOnFailure(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	startPast := now.Add(-time.Hour)
+	id := uuid.New()
+	failure := errors.New("update failed")
+
+	rows := pgxmock.NewRows([]string{"id", "version", "definition", "state", "status", "preinstalled", "suspension", "last_active_at"})
+	addLifecycleRow(rows, id, 1, pm.ACTIVE, pm.RUNNING, false, &pm.MeasurementJobSuspendRequest{StartTime: &startPast}, nil)
+
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WillReturnRows(pool.NewRows([]string{"now"}).AddRow(now))
+	pool.ExpectQuery("SELECT .* FROM measurement_job").WillReturnRows(rows)
+	pool.ExpectQuery("UPDATE measurement_job").
+		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), id).
+		WillReturnError(failure)
+	pool.ExpectRollback()
+	pool.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	count, err := r.ApplyDueJobTransitions(t.Context())
+	g.Expect(err).To(MatchError(failure))
+	g.Expect(count).To(BeZero())
 }

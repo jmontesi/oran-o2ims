@@ -49,6 +49,9 @@ type Repository interface {
 	// deprecated jobs and their history in the same transaction.
 	// It returns the number deleted and whether this worker ran cleanup.
 	DeleteExpiredJobs(ctx context.Context) (int64, bool, error)
+	// ApplyDueJobTransitions suspends or resumes jobs whose stored window is
+	// due. It returns the number of jobs transitioned.
+	ApplyDueJobTransitions(ctx context.Context) (int, error)
 
 	ListCollectedMeasurements(ctx context.Context, jobID uuid.UUID) ([]models.CollectedMeasurement, error)
 	// SaveCollectedMeasurement preserves the add/remove history until the job is purged.
