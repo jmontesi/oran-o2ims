@@ -9,7 +9,6 @@ package repo
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,12 +25,9 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
-const jobPageSize = 100
-
 var (
 	ErrInvalidJobDefinition = errors.New("job requires an ID, a positive collection interval and measurement selection criteria")
 	ErrInvalidJobFilter     = errors.New("job filters must be applied by the management layer")
-	ErrInvalidPageMarker    = errors.New("invalid page marker")
 )
 
 // CreateJob preserves the ID assigned by the API or catalog.
@@ -74,16 +70,13 @@ func (r *PerformanceRepository) ListJobs(ctx context.Context, request PageReques
 	job := models.MeasurementJob{}
 	id := psql.Quote(job.PrimaryKey())
 	query := psql.Select(sm.Columns(jobColumns()...), sm.From(job.TableName()),
-		sm.OrderBy(id).Asc(), sm.Limit(jobPageSize+1))
+		sm.OrderBy(id).Asc(), sm.Limit(pageSize+1))
 	if request.Next != "" {
-		if len(request.Next) != base64.RawURLEncoding.EncodedLen(len(uuid.UUID{})) {
-			return page, ErrInvalidPageMarker
+		cursor, err := decodePageMarker(request.Next)
+		if err != nil {
+			return page, err
 		}
-		cursor, err := base64.RawURLEncoding.Strict().DecodeString(request.Next)
-		if err != nil || len(cursor) != len(uuid.UUID{}) {
-			return page, ErrInvalidPageMarker
-		}
-		query.Apply(sm.Where(id.GT(psql.Arg(uuid.UUID(cursor)))))
+		query.Apply(sm.Where(id.GT(psql.Arg(cursor))))
 	}
 
 	rows, err := r.queryJobRows(ctx, query)
@@ -94,9 +87,9 @@ func (r *PerformanceRepository) ListJobs(ctx context.Context, request PageReques
 	if err != nil {
 		return page, fmt.Errorf("list measurement jobs: %w", err)
 	}
-	if len(page.Items) > jobPageSize {
-		page.Items = page.Items[:jobPageSize]
-		page.Next = base64.RawURLEncoding.EncodeToString(page.Items[jobPageSize-1].ID[:])
+	if len(page.Items) > pageSize {
+		page.Items = page.Items[:pageSize]
+		page.Next = encodePageMarker(page.Items[pageSize-1].ID)
 	}
 	return page, nil
 }
