@@ -493,3 +493,133 @@ func testLifecycleCleanup(t *testing.T, pool *pgxpool.Pool) {
 	_, err = r.GetJob(ctx, unsampled.ID)
 	g.Expect(err).To(MatchError(svcutils.ErrNotFound))
 }
+
+func testJobPatch(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	g := NewWithT(t)
+	r := &repo.PerformanceRepository{Db: pool}
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM measurement_job")
+		requireDatabaseSuccess(t, err)
+	}()
+
+	id := uuid.New()
+	job := lifecycleTestJob(id, false)
+	job.Definition.Extensions = &map[string]any{
+		"site": map[string]any{"name": "east", "rack": "A"},
+		"id":   json.Number("9007199254740993"),
+	}
+	created, err := r.CreateJob(ctx, job)
+	requireDatabaseSuccess(t, err)
+
+	saved, err := r.PatchJob(ctx, id, json.RawMessage(`{"extensions":{"site":{"rack":"B"}}}`), created.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(2)))
+	site := (*saved.Definition.Extensions)["site"].(map[string]any)
+	g.Expect(site).To(Equal(map[string]any{"name": "east", "rack": "B"}))
+	g.Expect((*saved.Definition.Extensions)["id"]).To(Equal(json.Number("9007199254740993")))
+
+	// A second connection sees the merged definition and exact large number.
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	requireDatabaseSuccess(t, err)
+	defer func() { requireDatabaseSuccess(t, conn.Close(ctx)) }()
+	reader := &repo.PerformanceRepository{Db: conn}
+	got, err := reader.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.Version).To(Equal(int64(2)))
+	site = (*got.Definition.Extensions)["site"].(map[string]any)
+	g.Expect(site).To(Equal(map[string]any{"name": "east", "rack": "B"}))
+	g.Expect((*got.Definition.Extensions)["id"]).To(Equal(json.Number("9007199254740993")))
+
+	// A large number supplied by the patch itself survives the round trip.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":{"newId":9007199254740995}}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(3)))
+	g.Expect((*saved.Definition.Extensions)["newId"]).To(Equal(json.Number("9007199254740995")))
+	got, err = reader.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect((*got.Definition.Extensions)["newId"]).To(Equal(json.Number("9007199254740995")))
+
+	// Null removes one nested key and leaves its sibling alone.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":{"site":{"name":null}}}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(4)))
+	site = (*saved.Definition.Extensions)["site"].(map[string]any)
+	g.Expect(site).To(Equal(map[string]any{"rack": "B"}))
+
+	// A patch that changes nothing preserves the version.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(4)))
+
+	// Removing extensions clears the key rather than leaving an empty object.
+	saved, err = r.PatchJob(ctx, id, json.RawMessage(`{"extensions":null}`), saved.Version)
+	requireDatabaseSuccess(t, err)
+	g.Expect(saved.Version).To(Equal(int64(5)))
+	g.Expect(saved.Definition.Extensions).To(BeNil())
+	var extensionsAbsent bool
+	requireDatabaseSuccess(t, pool.QueryRow(ctx,
+		"SELECT definition->'extensions' IS NULL FROM measurement_job WHERE id = $1", id).Scan(&extensionsAbsent))
+	g.Expect(extensionsAbsent).To(BeTrue())
+
+	// A stale writer cannot overwrite the newer definition.
+	_, err = r.PatchJob(ctx, id, json.RawMessage(`{"collectionInterval":600}`), 1)
+	g.Expect(errors.Is(err, repo.ErrPreconditionFailed)).To(BeTrue(), "%v", err)
+	got, err = r.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.Version).To(Equal(int64(5)))
+	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
+
+	// An invalid definition is rejected without a partial write.
+	_, err = r.PatchJob(ctx, id, json.RawMessage(`{"collectionInterval":0}`), saved.Version)
+	g.Expect(errors.Is(err, repo.ErrInvalidJobDefinition)).To(BeTrue(), "%v", err)
+	got, err = r.GetJob(ctx, id)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.Version).To(Equal(int64(5)))
+	g.Expect(got.Definition.CollectionInterval).To(Equal(300))
+
+	preID := uuid.New()
+	preinstalled, err := r.CreateJob(ctx, lifecycleTestJob(preID, true))
+	requireDatabaseSuccess(t, err)
+	_, err = r.PatchJob(ctx, preID, json.RawMessage(`{"collectionInterval":600}`), preinstalled.Version)
+	g.Expect(errors.Is(err, repo.ErrPreinstalledJob)).To(BeTrue(), "%v", err)
+
+	// Two connections patch the same version; one wins and one is stale.
+	raceID := uuid.New()
+	raceJob, err := r.CreateJob(ctx, lifecycleTestJob(raceID, false))
+	requireDatabaseSuccess(t, err)
+	conn1, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	requireDatabaseSuccess(t, err)
+	defer func() { requireDatabaseSuccess(t, conn1.Close(ctx)) }()
+	conn2, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	requireDatabaseSuccess(t, err)
+	defer func() { requireDatabaseSuccess(t, conn2.Close(ctx)) }()
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, conn := range []*pgx.Conn{conn1, conn2} {
+		go func() {
+			<-start
+			_, err := (&repo.PerformanceRepository{Db: conn}).PatchJob(ctx, raceID,
+				json.RawMessage(`{"collectionInterval":600}`), raceJob.Version)
+			results <- err
+		}()
+	}
+	close(start)
+	succeeded, stale := 0, 0
+	for range 2 {
+		switch err := <-results; {
+		case err == nil:
+			succeeded++
+		case errors.Is(err, repo.ErrPreconditionFailed):
+			stale++
+		default:
+			t.Fatalf("unexpected patch error: %v", err)
+		}
+	}
+	g.Expect(succeeded).To(Equal(1))
+	g.Expect(stale).To(Equal(1))
+	got, err = r.GetJob(ctx, raceID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(got.Version).To(Equal(raceJob.Version + 1))
+	g.Expect(got.Definition.CollectionInterval).To(Equal(600))
+}
