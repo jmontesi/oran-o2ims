@@ -404,7 +404,7 @@ var _ = Describe("NewSubscriptionWorker", func() {
 			Callback:       "https://svc.ns.svc.cluster.local/cb",
 		}
 
-		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: http.DefaultClient}, completionCh, sub)
+		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: http.DefaultClient}, completionCh, sub, false)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(worker).ToNot(BeNil())
 		Expect(worker.subscription).To(Equal(sub))
@@ -433,7 +433,7 @@ var _ = Describe("SubscriptionWorker", func() {
 			Callback:       server.URL + "/cb",
 		}
 
-		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: server.Client()}, completionCh, sub)
+		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: server.Client()}, completionCh, sub, false)
 		Expect(err).ToNot(HaveOccurred())
 
 		go worker.Run()
@@ -472,7 +472,7 @@ var _ = Describe("SubscriptionWorker", func() {
 			Callback:       server.URL + "/cb",
 		}
 
-		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: server.Client()}, completionCh, sub)
+		worker, err := NewSubscriptionWorker(ctx, &stubClientProvider{client: server.Client()}, completionCh, sub, false)
 		Expect(err).ToNot(HaveOccurred())
 
 		go worker.Run()

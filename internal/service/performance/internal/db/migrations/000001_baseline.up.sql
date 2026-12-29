@@ -51,3 +51,8 @@ CREATE TABLE notification_outbox (
     report JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX notification_outbox_subscription_sequence_idx
+    ON notification_outbox (subscription_id, sequence_id);
+CREATE INDEX notification_outbox_created_at_idx
+    ON notification_outbox (created_at);

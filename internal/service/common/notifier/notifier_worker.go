@@ -30,6 +30,7 @@ type SubscriptionJobComplete struct {
 	subscriptionID uuid.UUID
 	notificationID uuid.UUID
 	sequenceID     int
+	Success        bool
 }
 
 // SubscriptionWorker is a placeholder that represents a go routine created to monitor events for a subscription
@@ -55,11 +56,14 @@ type SubscriptionWorker struct {
 	client *http.Client
 	// logger is used to add info to each log produced by the worker
 	logger *slog.Logger
+	// confirmed requires a successful send before the queue advances. Legacy
+	// providers keep their existing completion behavior.
+	confirmed bool
 }
 
 // NewSubscriptionWorker creates a new subscription worker object to service a specific subscription
 func NewSubscriptionWorker(ctx context.Context, clientProvider ClientProvider, subscriptionJobCompleteChannel chan *SubscriptionJobComplete,
-	subscription *SubscriptionInfo) (*SubscriptionWorker, error) {
+	subscription *SubscriptionInfo, confirmed bool) (*SubscriptionWorker, error) {
 	client, err := clientProvider.NewClient(ctx, commonapi.OAuth)
 	if err != nil {
 		return nil, fmt.Errorf("failed to setup client: %w", err)
@@ -78,6 +82,7 @@ func NewSubscriptionWorker(ctx context.Context, clientProvider ClientProvider, s
 		currentEventDone:               make(chan *SubscriptionJobComplete, 1),
 		client:                         client,
 		logger:                         logger,
+		confirmed:                      confirmed,
 	}, nil
 }
 
@@ -152,6 +157,15 @@ func (w *SubscriptionWorker) handleCurrentEventCompletion(e *SubscriptionJobComp
 	case w.subscriptionJobCompleteChannel <- e:
 	case <-w.ctx.Done():
 		w.logger.Info("subscription worker shutting down while sending completion event")
+		return
+	}
+
+	// A confirmed provider must not advance past a failed delivery. The
+	// report stays at the head of the queue until recovery or expiry.
+	if w.confirmed && !e.Success {
+		w.logger.Warn("Notification delivery failed; pausing subscription queue",
+			slog.String("notificationID", e.notificationID.String()),
+			slog.Int("sequenceID", e.sequenceID))
 		return
 	}
 

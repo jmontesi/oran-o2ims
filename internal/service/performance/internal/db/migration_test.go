@@ -223,6 +223,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("subscriptions", func(t *testing.T) {
 		testSubscriptions(t, pool)
 	})
+	t.Run("outbox", func(t *testing.T) {
+		testOutbox(t, pool)
+	})
 	t.Run("scheduled job transitions", func(t *testing.T) {
 		testScheduledJobTransitions(t, pool)
 	})

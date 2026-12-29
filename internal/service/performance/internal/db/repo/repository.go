@@ -28,6 +28,16 @@ type Page[T any] struct {
 	Next  string
 }
 
+// TransactionRepository exposes the operations that are safe to perform in a
+// caller-managed transaction. It intentionally stays smaller than Repository
+// so transaction callbacks cannot reach unimplemented or unrelated methods.
+type TransactionRepository interface {
+	NotificationOutbox
+	AdvanceSubscriptionCursor(ctx context.Context, id uuid.UUID, sequenceID int) error
+	AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error
+	acknowledgeReport(ctx context.Context, notificationID uuid.UUID) error
+}
+
 // Repository owns durable configuration, lifecycle metadata and pending deliveries.
 // The callback passed to InTransaction sees one transaction. Returning an error
 // rolls back all changes, including outbox inserts. Updates and deletes check
@@ -35,7 +45,7 @@ type Page[T any] struct {
 type Repository interface {
 	PerformanceServiceConfigurationRepository
 	NotificationOutbox
-	InTransaction(ctx context.Context, fn func(Repository) error) error
+	InTransaction(ctx context.Context, fn func(TransactionRepository) error) error
 
 	ListJobs(context.Context, PageRequest) (Page[models.MeasurementJob], error)
 	GetJob(context.Context, uuid.UUID) (*models.MeasurementJob, error)
@@ -66,6 +76,8 @@ type Repository interface {
 	PatchSubscription(ctx context.Context, id uuid.UUID, patch json.RawMessage, expectedVersions ...int64) (*models.PerformanceSubscription, error)
 	DeleteSubscription(ctx context.Context, id uuid.UUID, expectedVersions ...int64) error
 	AdvanceSubscriptionCursor(ctx context.Context, id uuid.UUID, sequenceID int) error
+	AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error
+	ExpireReports(ctx context.Context) (int64, error)
 }
 
 // NotificationOutbox retains addressed webhook reports until common/notifier

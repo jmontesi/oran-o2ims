@@ -45,6 +45,20 @@ func (m *MockRepository) EXPECT() *MockRepositoryMockRecorder {
 	return m.recorder
 }
 
+// AcknowledgeReport mocks base method.
+func (m *MockRepository) AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AcknowledgeReport", ctx, notificationID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AcknowledgeReport indicates an expected call of AcknowledgeReport.
+func (mr *MockRepositoryMockRecorder) AcknowledgeReport(ctx, notificationID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AcknowledgeReport", reflect.TypeOf((*MockRepository)(nil).AcknowledgeReport), ctx, notificationID)
+}
+
 // AdvanceSubscriptionCursor mocks base method.
 func (m *MockRepository) AdvanceSubscriptionCursor(ctx context.Context, id uuid.UUID, sequenceID int) error {
 	m.ctrl.T.Helper()
@@ -186,6 +200,21 @@ func (mr *MockRepositoryMockRecorder) EnqueueReport(arg0, arg1 any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnqueueReport", reflect.TypeOf((*MockRepository)(nil).EnqueueReport), arg0, arg1)
 }
 
+// ExpireReports mocks base method.
+func (m *MockRepository) ExpireReports(ctx context.Context) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExpireReports", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExpireReports indicates an expected call of ExpireReports.
+func (mr *MockRepositoryMockRecorder) ExpireReports(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireReports", reflect.TypeOf((*MockRepository)(nil).ExpireReports), ctx)
+}
+
 // GetJob mocks base method.
 func (m *MockRepository) GetJob(arg0 context.Context, arg1 uuid.UUID) (*models.MeasurementJob, error) {
 	m.ctrl.T.Helper()
@@ -232,7 +261,7 @@ func (mr *MockRepositoryMockRecorder) GetSubscription(arg0, arg1 any) *gomock.Ca
 }
 
 // InTransaction mocks base method.
-func (m *MockRepository) InTransaction(ctx context.Context, fn func(repo.Repository) error) error {
+func (m *MockRepository) InTransaction(ctx context.Context, fn func(repo.TransactionRepository) error) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "InTransaction", ctx, fn)
 	ret0, _ := ret[0].(error)

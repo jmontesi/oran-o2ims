@@ -61,12 +61,13 @@ func processEvent(ctx context.Context, logger *slog.Logger, client *http.Client,
 	logger.InfoContext(ctx, "processing data change event",
 		slog.String("notificationID", event.NotificationID.String()), slog.Int("sequenceID", event.SequenceID))
 
-	_ = callUrl(ctx, logger, client, url, event)
+	err := callUrl(ctx, logger, client, url, event)
 
 	completionChannel <- &SubscriptionJobComplete{
 		subscriptionID: subscriptionID,
 		notificationID: event.NotificationID,
 		sequenceID:     event.SequenceID,
+		Success:        err == nil,
 	}
 }
 
