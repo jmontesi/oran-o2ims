@@ -37,13 +37,6 @@ type CollectedMeasurement struct {
 	pm.CollectedMeasurement
 }
 
-type PerformanceSubscription struct {
-	ID          uuid.UUID
-	Version     int64
-	Definition  pm.PerformanceSubscriptionData
-	EventCursor int
-}
-
 // OutboxEntry holds one report pending delivery to its originating subscription.
 type OutboxEntry struct {
 	ID         uuid.UUID
