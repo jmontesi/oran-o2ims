@@ -151,11 +151,12 @@ func claimPendingReportsQuery(ctx context.Context, limit int) (string, []any, er
 		sm.Columns(outboxClaimColumns()...),
 		sm.From(psql.Quote(entry.TableName())).As("o"),
 		sm.Where(psql.Raw(`(o.claimed_by IS NULL OR o.claim_expires_at < CURRENT_TIMESTAMP)
+			AND o.created_at >= CURRENT_TIMESTAMP - make_interval(secs => ?::float8)
 			AND NOT EXISTS (
 				SELECT 1 FROM notification_outbox earlier
 				WHERE earlier.subscription_id = o.subscription_id
 				  AND earlier.sequence_id < o.sequence_id
-			)`)),
+			)`, OutboxMaxAge.Seconds())),
 		sm.OrderBy(psql.Quote("o", "sequence_id")).Asc(),
 		sm.Limit(psql.Arg(limit)),
 		sm.ForUpdate().SkipLocked(),
@@ -196,11 +197,17 @@ func (r *PerformanceRepository) ClaimPendingReports(
 			return nil
 		}
 
-		expiresAt := time.Now().UTC().Add(OutboxClaimLease)
+		var expiresAt time.Time
+		if err := tx.QueryRow(ctx,
+			"SELECT CURRENT_TIMESTAMP + make_interval(secs => $1::float8)",
+			OutboxClaimLease.Seconds()).Scan(&expiresAt); err != nil {
+			return fmt.Errorf("read database lease expiry: %w", err)
+		}
 		ids := make([]uuid.UUID, len(entries))
 		for i := range entries {
+			entryExpiry := expiresAt
 			entries[i].ClaimedBy = &claimerID
-			entries[i].ClaimExpiresAt = &expiresAt
+			entries[i].ClaimExpiresAt = &entryExpiry
 			ids[i] = entries[i].ID
 		}
 		if _, err := tx.Exec(ctx,
@@ -331,11 +338,11 @@ func (r *PerformanceRepository) AcknowledgeReport(ctx context.Context, notificat
 // it is retained until its lease expires. Scheduling belongs to the
 // delivery/recovery loop.
 func (r *PerformanceRepository) ExpireReports(ctx context.Context) (int64, error) {
-	cutoff := time.Now().UTC().Add(-OutboxMaxAge)
 	tag, err := r.Db.Exec(ctx,
 		`DELETE FROM notification_outbox
-		 WHERE created_at < $1
-		   AND (claimed_by IS NULL OR claim_expires_at < CURRENT_TIMESTAMP)`, cutoff)
+		 WHERE created_at < CURRENT_TIMESTAMP - make_interval(secs => $1::float8)
+		   AND (claimed_by IS NULL OR claim_expires_at < CURRENT_TIMESTAMP)`,
+		OutboxMaxAge.Seconds())
 	if err != nil {
 		return 0, fmt.Errorf("expire reports: %w", err)
 	}

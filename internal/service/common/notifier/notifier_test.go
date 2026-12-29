@@ -30,6 +30,7 @@ func (s *stubClientProvider) NewClient(_ context.Context, _ commonapi.AuthType) 
 type stubSubscriptionProvider struct {
 	subscriptions []SubscriptionInfo
 	matchAll      bool
+	transformErr  error
 	updated       []*SubscriptionInfo
 	// getFunc, when set, backs GetSubscription (by id). When nil, GetSubscription
 	// returns svcutils.ErrNotFound.
@@ -62,6 +63,9 @@ func (s *stubSubscriptionProvider) UpdateSubscription(_ context.Context, sub *Su
 }
 
 func (s *stubSubscriptionProvider) Transform(_ *SubscriptionInfo, notification *Notification) (*Notification, error) {
+	if s.transformErr != nil {
+		return nil, s.transformErr
+	}
 	return notification, nil
 }
 

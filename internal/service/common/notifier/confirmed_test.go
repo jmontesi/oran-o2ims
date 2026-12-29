@@ -306,7 +306,7 @@ func TestProcessEventReportsHTTPResult(t *testing.T) {
 	g.Expect((<-failedCompletion).Success).To(BeFalse())
 }
 
-func TestConfirmedNoMatchingWorkerLeavesReportPending(t *testing.T) {
+func TestConfirmedNoMatchingWorkerReleasesClaim(t *testing.T) {
 	g := NewWithT(t)
 	provider := &confirmedStubProvider{}
 	n := NewNotifier(&stubSubscriptionProvider{}, provider, &stubClientProvider{client: http.DefaultClient})
@@ -319,4 +319,25 @@ func TestConfirmedNoMatchingWorkerLeavesReportPending(t *testing.T) {
 	})
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(provider.deleted).To(BeEmpty())
+	g.Expect(provider.released).To(Equal([]uuid.UUID{notificationID}))
+}
+
+func TestConfirmedTransformFailureReleasesClaim(t *testing.T) {
+	g := NewWithT(t)
+	provider := &confirmedStubProvider{}
+	subscriptions := &stubSubscriptionProvider{
+		matchAll:     true,
+		transformErr: errors.New("transform failed"),
+	}
+	n := NewNotifier(subscriptions, provider, &stubClientProvider{client: http.DefaultClient})
+	subID, notificationID := uuid.New(), uuid.New()
+	n.workers[subID] = &SubscriptionWorker{subscription: &SubscriptionInfo{SubscriptionID: subID}}
+
+	err := n.handleNotification(t.Context(), &Notification{
+		NotificationID: notificationID,
+		SequenceID:     1,
+		Payload:        map[string]string{"test": "data"},
+	})
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(provider.released).To(Equal([]uuid.UUID{notificationID}))
 }

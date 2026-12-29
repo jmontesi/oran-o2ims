@@ -286,8 +286,12 @@ func (n *Notifier) handleNotification(ctx context.Context, event *Notification) 
 	if count == 0 {
 		if _, confirmed := n.notificationProvider.(ConfirmedNotificationProvider); confirmed {
 			// Addressed reports stay pending until acknowledged or expired.
+			// Release the claim so a worker that appears shortly afterward can
+			// receive the report on the next recovery scan instead of waiting
+			// for the lease to expire.
 			slog.DebugContext(ctx, "no matching subscriptions; leaving report pending",
 				slog.String("notificationID", event.NotificationID.String()), slog.Int("sequenceID", event.SequenceID))
+			n.releaseNotificationClaimByID(ctx, event.NotificationID)
 			return nil
 		}
 		// No subscriptions matched just delete the event
@@ -333,6 +337,21 @@ func (n *Notifier) releaseNotificationClaim(ctx context.Context, event *Subscrip
 		slog.ErrorContext(ctx, "failed to release notification claim",
 			slog.String("notificationID", event.notificationID.String()),
 			slog.String("subscriptionID", event.subscriptionID.String()),
+			slog.Any("error", err))
+	}
+}
+
+// releaseNotificationClaimByID releases a claim when no subscription worker
+// accepted the report. The report remains pending and becomes claimable again
+// on the next recovery scan.
+func (n *Notifier) releaseNotificationClaimByID(ctx context.Context, notificationID uuid.UUID) {
+	releaser, ok := n.notificationProvider.(NotificationReleaser)
+	if !ok {
+		return
+	}
+	if err := releaser.ReleaseNotification(ctx, notificationID); err != nil {
+		slog.ErrorContext(ctx, "failed to release notification claim",
+			slog.String("notificationID", notificationID.String()),
 			slog.Any("error", err))
 	}
 }

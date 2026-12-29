@@ -25,6 +25,7 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	perflistener "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/listener"
+	notifierprovider "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/notifier_provider"
 )
 
 func outboxReport(subscriptionID uuid.UUID, notificationTime time.Time) pm.PerformanceMeasurementReport {
@@ -522,6 +523,29 @@ func testOutboxRecovery(t *testing.T, pool *pgxpool.Pool) {
 		after, err := r.GetSubscription(t.Context(), subscription.ID)
 		requireDatabaseSuccess(t, err)
 		g.Expect(after.EventCursor).To(Equal(before.EventCursor))
+	})
+
+	t.Run("notifier startup claim skips stale reports", func(t *testing.T) {
+		g := NewWithT(t)
+		resetRecoveryTables(t, pool)
+		subscription := createRecoverySubscription(t, r, "https://smo.example/recovery-stale-startup")
+		enqueueRecoveryReport(t, r, subscription.ID, notificationTime)
+		_, err := pool.Exec(t.Context(),
+			"UPDATE notification_outbox SET created_at = $1 WHERE subscription_id = $2",
+			time.Now().UTC().Add(-25*time.Hour), subscription.ID)
+		requireDatabaseSuccess(t, err)
+
+		provider := notifierprovider.NewNotificationProvider(r, uuid.New())
+		notifications, err := provider.GetNotifications(t.Context())
+		requireDatabaseSuccess(t, err)
+		g.Expect(notifications).To(BeEmpty())
+
+		pending, err := r.PendingReports(t.Context())
+		requireDatabaseSuccess(t, err)
+		g.Expect(pending).To(HaveLen(1))
+		deleted, err := r.ExpireReports(t.Context())
+		requireDatabaseSuccess(t, err)
+		g.Expect(deleted).To(Equal(int64(1)))
 	})
 
 	t.Run("cancellation during recovery stops further claims", func(t *testing.T) {

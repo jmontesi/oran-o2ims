@@ -180,14 +180,18 @@ func TestClaimPendingReports(t *testing.T) {
 	}
 
 	// A claim locks the oldest eligible report per subscription, marks the
-	// selected rows, and returns them with the new lease.
+	// selected rows, and returns them with the database-assigned lease.
+	leaseExpiry := time.Now().UTC().Add(repo.OutboxClaimLease).Truncate(time.Microsecond)
 	pool.ExpectBegin()
-	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").WithArgs(10).
+	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").
+		WithArgs(repo.OutboxMaxAge.Seconds(), 10).
 		WillReturnRows(pgxmock.NewRows(claimColumns).
 			AddRow(firstID, 1, firstSub, reportJSON(t, testReport(firstSub, created)), created, nil, nil).
 			AddRow(secondID, 2, secondSub, reportJSON(t, testReport(secondSub, created)), created, nil, nil))
+	pool.ExpectQuery("SELECT CURRENT_TIMESTAMP").WithArgs(repo.OutboxClaimLease.Seconds()).
+		WillReturnRows(pgxmock.NewRows([]string{"lease_expiry"}).AddRow(leaseExpiry))
 	pool.ExpectExec("UPDATE notification_outbox SET claimed_by").
-		WithArgs(claimerID, pgxmock.AnyArg(), pgxmock.AnyArg()).
+		WithArgs(claimerID, leaseExpiry, pgxmock.AnyArg()).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 2))
 	pool.ExpectCommit()
 
@@ -198,12 +202,13 @@ func TestClaimPendingReports(t *testing.T) {
 		g.Expect(entry.ClaimedBy).ToNot(BeNil())
 		g.Expect(*entry.ClaimedBy).To(Equal(claimerID))
 		g.Expect(entry.ClaimExpiresAt).ToNot(BeNil())
-		g.Expect(*entry.ClaimExpiresAt).To(BeTemporally("~", time.Now().UTC().Add(repo.OutboxClaimLease), time.Minute))
+		g.Expect(*entry.ClaimExpiresAt).To(BeTemporally("==", leaseExpiry))
 	}
 
 	// An empty claim commits without issuing an UPDATE.
 	pool.ExpectBegin()
-	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").WithArgs(10).
+	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").
+		WithArgs(repo.OutboxMaxAge.Seconds(), 10).
 		WillReturnRows(pgxmock.NewRows(claimColumns))
 	pool.ExpectCommit()
 	entries, err = r.ClaimPendingReports(t.Context(), claimerID, 10)
