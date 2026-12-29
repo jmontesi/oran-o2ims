@@ -50,9 +50,14 @@ func testOutbox(t *testing.T, pool *pgxpool.Pool) {
 	firstTime := time.Now().UTC().Truncate(time.Second)
 	secondTime := firstTime.Add(time.Minute)
 	thirdTime := secondTime.Add(time.Minute)
-	requireDatabaseSuccess(t, r.EnqueueReport(ctx, outboxReport(firstSub.ID, firstTime)))
+	firstReport := outboxReport(firstSub.ID, firstTime)
+	requireDatabaseSuccess(t, r.EnqueueReport(ctx, firstReport))
 	requireDatabaseSuccess(t, r.EnqueueReport(ctx, outboxReport(secondSub.ID, secondTime)))
 	requireDatabaseSuccess(t, r.EnqueueReport(ctx, outboxReport(firstSub.ID, thirdTime)))
+
+	// The foreign key rejects reports addressed to an unknown subscription.
+	err = r.EnqueueReport(ctx, outboxReport(uuid.New(), firstTime))
+	g.Expect(err).To(HaveOccurred())
 
 	entries, err := r.PendingReports(ctx)
 	requireDatabaseSuccess(t, err)
@@ -61,6 +66,7 @@ func testOutbox(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(entries[1].SequenceID).To(BeNumerically("<", entries[2].SequenceID))
 	g.Expect(entries[0].SubscriptionID).To(Equal(firstSub.ID))
 	g.Expect(entries[0].Report.PerformanceSubscriptionId).To(Equal(firstSub.ID))
+	g.Expect(entries[0].Report.GlobalCloudId).To(Equal(firstReport.GlobalCloudId))
 	g.Expect(entries[0].Report.NotificationTime).To(BeTemporally("==", firstTime))
 	g.Expect(entries[1].SubscriptionID).To(Equal(secondSub.ID))
 	g.Expect(entries[2].SubscriptionID).To(Equal(firstSub.ID))
@@ -150,4 +156,21 @@ func testOutbox(t *testing.T, pool *pgxpool.Pool) {
 	g.Expect(entries).To(HaveLen(1))
 	requireDatabaseSuccess(t, r.DeleteReport(ctx, entries[0].ID))
 	g.Expect(errors.Is(r.DeleteReport(ctx, entries[0].ID), svcutils.ErrNotFound)).To(BeTrue())
+
+	// Enqueue and acknowledgment serialize on the same per-subscription lock.
+	lockTx, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	locked := &repo.PerformanceRepository{Db: lockTx}
+	requireDatabaseSuccess(t, locked.LockSubscriptionReports(ctx, firstSub.ID))
+	otherTx, err := pool.Begin(ctx)
+	requireDatabaseSuccess(t, err)
+	var acquired bool
+	requireDatabaseSuccess(t, otherTx.QueryRow(ctx,
+		"SELECT pg_try_advisory_xact_lock(hashtextextended($1::text, 0))", firstSub.ID.String()).Scan(&acquired))
+	g.Expect(acquired).To(BeFalse())
+	requireDatabaseSuccess(t, lockTx.Rollback(ctx))
+	requireDatabaseSuccess(t, otherTx.QueryRow(ctx,
+		"SELECT pg_try_advisory_xact_lock(hashtextextended($1::text, 0))", firstSub.ID.String()).Scan(&acquired))
+	g.Expect(acquired).To(BeTrue())
+	requireDatabaseSuccess(t, otherTx.Rollback(ctx))
 }

@@ -161,7 +161,8 @@ func (w *SubscriptionWorker) handleCurrentEventCompletion(e *SubscriptionJobComp
 	}
 
 	// A confirmed provider must not advance past a failed delivery. The
-	// report stays at the head of the queue until recovery or expiry.
+	// report stays at the head of the queue until a recovery scan re-dispatches
+	// it or expiry removes it.
 	if w.confirmed && !e.Success {
 		w.logger.Warn("Notification delivery failed; pausing subscription queue",
 			slog.String("notificationID", e.notificationID.String()),

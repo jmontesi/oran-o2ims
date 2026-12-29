@@ -18,6 +18,7 @@ import (
 
 	svcutils "github.com/openshift-kni/oran-o2ims/internal/service/common/utils"
 	pm "github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 )
 
@@ -48,6 +49,8 @@ func TestEnqueueReport(t *testing.T) {
 
 	subID := uuid.New()
 	report := testReport(subID, time.Now().UTC())
+	pool.ExpectExec("SELECT pg_advisory_xact_lock").WithArgs(subID.String()).
+		WillReturnResult(pgxmock.NewResult("SELECT", 1))
 	pool.ExpectExec("INSERT INTO notification_outbox").
 		WithArgs(subID, pgxmock.AnyArg()).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
@@ -116,9 +119,18 @@ func TestAcknowledgeReport(t *testing.T) {
 	r, pool := configRepository(t)
 	reportID, subID := uuid.New(), uuid.New()
 
+	entry := models.OutboxEntry{ID: reportID, SubscriptionID: subID, SequenceID: 5}
+	entryRow := func() *pgxmock.Rows {
+		return pgxmock.NewRows([]string{"id", "sequence_id", "subscription_id", "report", "created_at"}).
+			AddRow(entry.ID, entry.SequenceID, entry.SubscriptionID, reportJSON(t, testReport(subID, time.Now().UTC())), time.Now().UTC())
+	}
+
 	pool.ExpectBegin()
-	pool.ExpectQuery("DELETE FROM notification_outbox").WithArgs(reportID).
-		WillReturnRows(pgxmock.NewRows([]string{"subscription_id", "sequence_id"}).AddRow(subID, 5))
+	pool.ExpectQuery("SELECT .* FROM notification_outbox WHERE").WithArgs(reportID).WillReturnRows(entryRow())
+	pool.ExpectExec("SELECT pg_advisory_xact_lock").WithArgs(subID.String()).
+		WillReturnResult(pgxmock.NewResult("SELECT", 1))
+	pool.ExpectExec("DELETE FROM notification_outbox").WithArgs(reportID).
+		WillReturnResult(pgxmock.NewResult("DELETE", 1))
 	pool.ExpectQuery("SELECT EXISTS").WithArgs(subID, 5).
 		WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(false))
 	pool.ExpectExec("UPDATE performance_subscription SET").WithArgs(5, subID).
@@ -127,8 +139,11 @@ func TestAcknowledgeReport(t *testing.T) {
 	g.Expect(r.AcknowledgeReport(t.Context(), reportID)).To(Succeed())
 
 	pool.ExpectBegin()
-	pool.ExpectQuery("DELETE FROM notification_outbox").WithArgs(reportID).
-		WillReturnRows(pgxmock.NewRows([]string{"subscription_id", "sequence_id"}).AddRow(subID, 5))
+	pool.ExpectQuery("SELECT .* FROM notification_outbox WHERE").WithArgs(reportID).WillReturnRows(entryRow())
+	pool.ExpectExec("SELECT pg_advisory_xact_lock").WithArgs(subID.String()).
+		WillReturnResult(pgxmock.NewResult("SELECT", 1))
+	pool.ExpectExec("DELETE FROM notification_outbox").WithArgs(reportID).
+		WillReturnResult(pgxmock.NewResult("DELETE", 1))
 	pool.ExpectQuery("SELECT EXISTS").WithArgs(subID, 5).
 		WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(true))
 	pool.ExpectRollback()
@@ -136,8 +151,8 @@ func TestAcknowledgeReport(t *testing.T) {
 	g.Expect(errors.Is(err, repo.ErrOutOfOrderAcknowledgment)).To(BeTrue(), "%v", err)
 
 	pool.ExpectBegin()
-	pool.ExpectQuery("DELETE FROM notification_outbox").WithArgs(reportID).
-		WillReturnRows(pgxmock.NewRows([]string{"subscription_id", "sequence_id"}))
+	pool.ExpectQuery("SELECT .* FROM notification_outbox WHERE").WithArgs(reportID).
+		WillReturnRows(pgxmock.NewRows([]string{"id", "sequence_id", "subscription_id", "report", "created_at"}))
 	pool.ExpectRollback()
 	err = r.AcknowledgeReport(t.Context(), reportID)
 	g.Expect(errors.Is(err, svcutils.ErrNotFound)).To(BeTrue(), "%v", err)

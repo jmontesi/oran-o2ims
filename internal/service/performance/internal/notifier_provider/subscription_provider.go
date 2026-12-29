@@ -41,10 +41,18 @@ func subscriptionInfo(sub models.PerformanceSubscription) notifier.SubscriptionI
 	}
 }
 
+const maxSubscriptionPages = 10000
+
 func (p *SubscriptionProvider) GetSubscriptions(ctx context.Context) ([]notifier.SubscriptionInfo, error) {
 	var infos []notifier.SubscriptionInfo
 	request := repo.PageRequest{}
-	for {
+	seen := map[string]struct{}{}
+	for range maxSubscriptionPages {
+		if _, ok := seen[request.Next]; ok {
+			return nil, fmt.Errorf("subscription pagination cursor %q repeated", request.Next)
+		}
+		seen[request.Next] = struct{}{}
+
 		page, err := p.Repository.ListSubscriptions(ctx, request)
 		if err != nil {
 			return nil, fmt.Errorf("list subscriptions: %w", err)
@@ -57,6 +65,7 @@ func (p *SubscriptionProvider) GetSubscriptions(ctx context.Context) ([]notifier
 		}
 		request = repo.PageRequest{Next: page.Next}
 	}
+	return nil, fmt.Errorf("subscription pagination exceeded %d pages", maxSubscriptionPages)
 }
 
 func (p *SubscriptionProvider) GetSubscription(ctx context.Context, id uuid.UUID) (*notifier.SubscriptionInfo, error) {

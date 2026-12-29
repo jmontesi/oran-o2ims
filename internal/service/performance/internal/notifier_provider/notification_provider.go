@@ -32,6 +32,8 @@ type NotificationProvider struct {
 var _ notifier.NotificationProvider = (*NotificationProvider)(nil)
 var _ notifier.ConfirmedNotificationProvider = (*NotificationProvider)(nil)
 
+// GetNotifications loads the current pending set. CNF-31565 must page this
+// recovery path before it is used with a large backlog.
 func (p *NotificationProvider) GetNotifications(ctx context.Context) ([]notifier.Notification, error) {
 	entries, err := p.Repository.PendingReports(ctx)
 	if err != nil {

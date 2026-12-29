@@ -93,3 +93,19 @@ func TestSubscriptionProvider(t *testing.T) {
 	g.Expect(repository.advanced).To(Equal([]uuid.UUID{firstID}))
 	g.Expect(repository.sequence).To(Equal([]int{3}))
 }
+
+func TestSubscriptionProviderStopsRepeatedCursor(t *testing.T) {
+	g := NewWithT(t)
+	first := testSubscriptionModel(uuid.New(), "https://smo.example/first", 0)
+	repository := &fakeSubscriptionRepository{
+		pages: map[string]repo.Page[models.PerformanceSubscription]{
+			"":       {Items: []models.PerformanceSubscription{first}, Next: "repeat"},
+			"repeat": {Items: []models.PerformanceSubscription{first}, Next: "repeat"},
+		},
+	}
+	provider := &SubscriptionProvider{Repository: repository}
+
+	_, err := provider.GetSubscriptions(t.Context())
+	g.Expect(err).To(HaveOccurred())
+	g.Expect(err.Error()).To(ContainSubstring("repeated"))
+}

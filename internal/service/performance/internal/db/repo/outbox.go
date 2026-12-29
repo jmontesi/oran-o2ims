@@ -52,10 +52,16 @@ func readOutboxEntry(row pgx.CollectableRow) (models.OutboxEntry, error) {
 }
 
 // EnqueueReport stores one addressed report. The database assigns its ID,
-// sequence and creation time.
+// sequence and creation time. The subscription ID comes from the report and is
+// also stored in the address column, and the foreign key requires that
+// subscription to exist. Therefore every row is addressed; deleting the
+// subscription removes its rows through ON DELETE CASCADE.
 func (r *PerformanceRepository) EnqueueReport(ctx context.Context, report pm.PerformanceMeasurementReport) error {
 	if report.PerformanceSubscriptionId == uuid.Nil {
 		return ErrInvalidReport
+	}
+	if err := lockSubscriptionReports(ctx, r.Db, report.PerformanceSubscriptionId); err != nil {
+		return err
 	}
 	entry := models.OutboxEntry{}
 	query := psql.Insert(
@@ -73,6 +79,9 @@ func (r *PerformanceRepository) EnqueueReport(ctx context.Context, report pm.Per
 }
 
 // PendingReports returns all addressed reports in delivery order.
+//
+// This read is unbounded. CNF-31565 must add keyset paging for recovery
+// before a large backlog is wired into the running service.
 func (r *PerformanceRepository) PendingReports(ctx context.Context) ([]models.OutboxEntry, error) {
 	entry := models.OutboxEntry{}
 	query := psql.Select(
@@ -108,40 +117,84 @@ func (r *PerformanceRepository) DeleteReport(ctx context.Context, notificationID
 	return nil
 }
 
-// AcknowledgeReport atomically removes a delivered report and advances its
-// subscription cursor. A later report cannot skip an earlier pending one.
-func (r *PerformanceRepository) AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error {
-	return r.InTransaction(ctx, func(tx TransactionRepository) error {
-		return tx.acknowledgeReport(ctx, notificationID)
-	})
+// LockSubscriptionReports serializes enqueue and acknowledgment for one
+// subscription. The lock is held until the surrounding transaction ends.
+func (r *PerformanceRepository) LockSubscriptionReports(ctx context.Context, subscriptionID uuid.UUID) error {
+	return lockSubscriptionReports(ctx, r.Db, subscriptionID)
 }
 
-func (r *PerformanceRepository) acknowledgeReport(ctx context.Context, notificationID uuid.UUID) error {
-	var subscriptionID uuid.UUID
-	var sequenceID int
-	err := r.Db.QueryRow(ctx,
-		"DELETE FROM notification_outbox WHERE id = $1 RETURNING subscription_id, sequence_id",
-		notificationID).Scan(&subscriptionID, &sequenceID)
+func lockSubscriptionReports(ctx context.Context, db svcutils.DBQuery, subscriptionID uuid.UUID) error {
+	_, err := db.Exec(ctx,
+		"SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", subscriptionID.String())
+	if err != nil {
+		return fmt.Errorf("lock subscription reports: %w", err)
+	}
+	return nil
+}
+
+// GetOutboxEntry returns one addressed report.
+func (r *PerformanceRepository) GetOutboxEntry(ctx context.Context, notificationID uuid.UUID) (models.OutboxEntry, error) {
+	entry := models.OutboxEntry{}
+	query := psql.Select(
+		sm.Columns(outboxColumns()...),
+		sm.From(entry.TableName()),
+		sm.Where(psql.Quote("id").EQ(psql.Arg(notificationID))),
+	)
+	sql, args, err := bob.Build(ctx, query)
+	if err != nil {
+		return entry, fmt.Errorf("build outbox entry query: %w", err)
+	}
+	rows, err := r.Db.Query(ctx, sql, args...)
+	if err != nil {
+		return entry, fmt.Errorf("query outbox entry: %w", err)
+	}
+	entry, err = pgx.CollectExactlyOneRow(rows, readOutboxEntry)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return svcutils.ErrNotFound
+		return entry, svcutils.ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("delete acknowledged report: %w", err)
+		return entry, fmt.Errorf("read outbox entry: %w", err)
 	}
+	return entry, nil
+}
 
+// HasEarlierPending reports whether the subscription has a pending report with
+// a lower sequence than sequenceID.
+func (r *PerformanceRepository) HasEarlierPending(ctx context.Context, subscriptionID uuid.UUID, sequenceID int) (bool, error) {
 	var earlier bool
 	if err := r.Db.QueryRow(ctx,
 		`SELECT EXISTS (
 			SELECT 1 FROM notification_outbox
 			WHERE subscription_id = $1 AND sequence_id < $2
 		)`, subscriptionID, sequenceID).Scan(&earlier); err != nil {
-		return fmt.Errorf("check earlier reports: %w", err)
+		return false, fmt.Errorf("check earlier reports: %w", err)
 	}
-	if earlier {
-		return ErrOutOfOrderAcknowledgment
-	}
+	return earlier, nil
+}
 
-	return r.AdvanceSubscriptionCursor(ctx, subscriptionID, sequenceID)
+// AcknowledgeReport atomically removes a delivered report and advances its
+// subscription cursor. A later report cannot skip an earlier pending one.
+func (r *PerformanceRepository) AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error {
+	return r.InTransaction(ctx, func(tx TransactionRepository) error {
+		entry, err := tx.GetOutboxEntry(ctx, notificationID)
+		if err != nil {
+			return fmt.Errorf("get outbox entry: %w", err)
+		}
+		if err := tx.LockSubscriptionReports(ctx, entry.SubscriptionID); err != nil {
+			return fmt.Errorf("lock subscription reports: %w", err)
+		}
+		if err := tx.DeleteReport(ctx, notificationID); err != nil {
+			return fmt.Errorf("delete acknowledged report: %w", err)
+		}
+		earlier, err := tx.HasEarlierPending(ctx, entry.SubscriptionID, entry.SequenceID)
+		if err != nil {
+			return fmt.Errorf("check earlier reports: %w", err)
+		}
+		if earlier {
+			return ErrOutOfOrderAcknowledgment
+		}
+		return tx.AdvanceSubscriptionCursor(ctx, entry.SubscriptionID, entry.SequenceID)
+	})
 }
 
 // ExpireReports deletes reports older than OutboxMaxAge without advancing any

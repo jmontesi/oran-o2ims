@@ -15,7 +15,7 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
-//go:generate mockgen -destination=generated/mock_performance_repository.generated.go -package=generated . Repository
+//go:generate mockgen -destination=generated/mock_performance_repository.generated.go -package=generated . Repository,TransactionRepository
 
 // PageRequest applies selection before paging. Next is opaque to callers.
 type PageRequest struct {
@@ -35,7 +35,9 @@ type TransactionRepository interface {
 	NotificationOutbox
 	AdvanceSubscriptionCursor(ctx context.Context, id uuid.UUID, sequenceID int) error
 	AcknowledgeReport(ctx context.Context, notificationID uuid.UUID) error
-	acknowledgeReport(ctx context.Context, notificationID uuid.UUID) error
+	GetOutboxEntry(ctx context.Context, notificationID uuid.UUID) (models.OutboxEntry, error)
+	HasEarlierPending(ctx context.Context, subscriptionID uuid.UUID, sequenceID int) (bool, error)
+	LockSubscriptionReports(ctx context.Context, subscriptionID uuid.UUID) error
 }
 
 // Repository owns durable configuration, lifecycle metadata and pending deliveries.
