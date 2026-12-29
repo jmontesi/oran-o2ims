@@ -36,11 +36,3 @@ type CollectedMeasurement struct {
 	JobID uuid.UUID
 	pm.CollectedMeasurement
 }
-
-// OutboxEntry holds one report pending delivery to its originating subscription.
-type OutboxEntry struct {
-	ID         uuid.UUID
-	SequenceID int
-	CreatedAt  time.Time
-	Report     pm.PerformanceMeasurementReport
-}

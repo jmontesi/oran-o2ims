@@ -58,6 +58,14 @@ type NotificationProvider interface {
 	DeleteNotification(ctx context.Context, notificationID uuid.UUID) error
 }
 
+// ConfirmedNotificationProvider is an optional extension for delivery paths
+// that can atomically acknowledge a report and advance its subscription
+// cursor. Providers that do not implement it keep the legacy completion
+// behavior.
+type ConfirmedNotificationProvider interface {
+	AcknowledgeNotification(ctx context.Context, notificationID uuid.UUID) error
+}
+
 // SubscriptionProvider must be implemented by a domain specific model implementor so that the notifier can manage
 // subscriptions on its behalf.
 type SubscriptionProvider interface {
@@ -218,9 +226,10 @@ func (n *Notifier) loadSubscriptions(ctx context.Context) error {
 		return fmt.Errorf("failed to get subscriptions: %w", err)
 	}
 
+	_, confirmed := n.notificationProvider.(ConfirmedNotificationProvider)
 	for _, s := range subscriptions {
 		subscriptionID := s.SubscriptionID
-		n.workers[subscriptionID], err = NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, &s)
+		n.workers[subscriptionID], err = NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, &s, confirmed)
 		if err != nil {
 			return fmt.Errorf("failed to create subscription worker: %w", err)
 		}
@@ -260,6 +269,12 @@ func (n *Notifier) handleNotification(ctx context.Context, event *Notification) 
 	}
 
 	if count == 0 {
+		if _, confirmed := n.notificationProvider.(ConfirmedNotificationProvider); confirmed {
+			// Addressed reports stay pending until acknowledged or expired.
+			slog.DebugContext(ctx, "no matching subscriptions; leaving report pending",
+				slog.String("notificationID", event.NotificationID.String()), slog.Int("sequenceID", event.SequenceID))
+			return nil
+		}
 		// No subscriptions matched just delete the event
 		slog.DebugContext(ctx, "no matching subscriptions; deleting event",
 			slog.String("notificationID", event.NotificationID.String()), slog.Int("sequenceID", event.SequenceID))
@@ -292,6 +307,10 @@ func (n *Notifier) GetClientFactory() ClientProvider {
 
 // releaseNotification deletes a notification if it does not match any active subscriptions.
 func (n *Notifier) releaseNotification(ctx context.Context, notificationID uuid.UUID, sequenceID int) error {
+	if _, confirmed := n.notificationProvider.(ConfirmedNotificationProvider); confirmed {
+		// Confirmed reports are removed only by acknowledgment or expiry.
+		return nil
+	}
 	done := true
 	for _, worker := range n.workers {
 		if worker.subscription.EventCursor < sequenceID {
@@ -355,7 +374,8 @@ func (n *Notifier) handleSubscriptionEvent(ctx context.Context, event *Subscript
 		// attempt to release any notifications that were queued by this worker.
 		n.releaseNotifications(ctx, worker.GetNotifications())
 	} else {
-		worker, err := NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, event.Subscription)
+		_, confirmed := n.notificationProvider.(ConfirmedNotificationProvider)
+		worker, err := NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, event.Subscription, confirmed)
 		if err != nil {
 			return fmt.Errorf("failed to create subscription worker: %w", err)
 		}
@@ -436,6 +456,22 @@ func (n *Notifier) scheduleSubscriptionUpdateRetry(ctx context.Context, subscrip
 func (n *Notifier) handleSubscriptionJobCompleteEvent(ctx context.Context, event *SubscriptionJobComplete) error {
 	slog.DebugContext(ctx, "handling subscription job complete event",
 		slog.String("notificationID", event.notificationID.String()), slog.String("subscriptionID", event.subscriptionID.String()))
+
+	if confirmer, confirmed := n.notificationProvider.(ConfirmedNotificationProvider); confirmed {
+		if !event.Success {
+			slog.WarnContext(ctx, "notification delivery failed; leaving report pending",
+				slog.String("notificationID", event.notificationID.String()),
+				slog.String("subscriptionID", event.subscriptionID.String()))
+			return nil
+		}
+		if err := confirmer.AcknowledgeNotification(ctx, event.notificationID); err != nil {
+			return fmt.Errorf("failed to acknowledge notification: %w", err)
+		}
+		if worker, found := n.workers[event.subscriptionID]; found {
+			worker.subscription.EventCursor = event.sequenceID
+		}
+		return nil
+	}
 
 	// Lookup the subscription worker for this event
 	if worker, found := n.workers[event.subscriptionID]; found {
