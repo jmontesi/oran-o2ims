@@ -196,5 +196,5 @@ func TestRecoverStopsClaimingAfterCancellation(t *testing.T) {
 	g.Expect(listener.Recover(ctx)).To(Succeed())
 	g.Expect(sink.notifications).To(HaveLen(1))
 	g.Expect(repository.claims).To(HaveLen(1))
-	g.Expect(repository.expireCalls).To(BeZero())
+	g.Expect(repository.expireCalls).To(Equal(1))
 }

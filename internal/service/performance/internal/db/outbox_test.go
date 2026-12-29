@@ -499,6 +499,31 @@ func testOutboxRecovery(t *testing.T, pool *pgxpool.Pool) {
 		g.Expect(sink.snapshot()).To(BeEmpty())
 	})
 
+	t.Run("recovery expires stale reports before delivery", func(t *testing.T) {
+		g := NewWithT(t)
+		resetRecoveryTables(t, pool)
+		subscription := createRecoverySubscription(t, r, "https://smo.example/recovery-stale")
+		enqueueRecoveryReport(t, r, subscription.ID, notificationTime)
+		_, err := pool.Exec(t.Context(),
+			"UPDATE notification_outbox SET created_at = $1 WHERE subscription_id = $2",
+			time.Now().UTC().Add(-25*time.Hour), subscription.ID)
+		requireDatabaseSuccess(t, err)
+		before, err := r.GetSubscription(t.Context(), subscription.ID)
+		requireDatabaseSuccess(t, err)
+
+		sink := &recoverySink{}
+		listener := perflistener.NewListener(r, sink, uuid.New())
+		g.Expect(listener.Recover(t.Context())).To(Succeed())
+
+		g.Expect(sink.snapshot()).To(BeEmpty())
+		pending, err := r.PendingReports(t.Context())
+		requireDatabaseSuccess(t, err)
+		g.Expect(pending).To(BeEmpty())
+		after, err := r.GetSubscription(t.Context(), subscription.ID)
+		requireDatabaseSuccess(t, err)
+		g.Expect(after.EventCursor).To(Equal(before.EventCursor))
+	})
+
 	t.Run("cancellation during recovery stops further claims", func(t *testing.T) {
 		g := NewWithT(t)
 		resetRecoveryTables(t, pool)

@@ -62,13 +62,25 @@ func NewListener(repository OutboxRepository, sink NotificationSink, claimerID u
 	}
 }
 
-// Recover claims pending reports in bounded batches, oldest report per
-// subscription first, and passes each one to the notifier. It stops at the
-// first empty batch and then expires reports that exceeded the retention age.
-// Context cancellation stops the scan without further claims.
+// Recover first expires reports that exceeded the retention age, then
+// claims pending reports in bounded batches, oldest report per subscription
+// first, and passes each one to the notifier. It stops at the first empty
+// batch. Context cancellation stops the scan without further claims.
 func (l *Listener) Recover(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
+	// Expire before claiming so a reconnect cannot replay reports that are
+	// already beyond the retention limit.
+	if ctx.Err() != nil {
+		return nil
+	}
+	if _, err := l.repository.ExpireReports(ctx); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("expire reports: %w", err)
+	}
 
 	// A sink may release its claim synchronously. Remember reports already
 	// sent in this scan so a released report is not notified twice, and stop
@@ -116,13 +128,6 @@ func (l *Listener) Recover(ctx context.Context) error {
 		if newReports == 0 {
 			break
 		}
-	}
-
-	if _, err := l.repository.ExpireReports(ctx); err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
-		return fmt.Errorf("expire reports: %w", err)
 	}
 	return nil
 }
