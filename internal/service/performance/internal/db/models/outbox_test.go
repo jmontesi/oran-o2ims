@@ -25,5 +25,6 @@ func TestOutboxEntryDatabaseMapping(t *testing.T) {
 	g.Expect(svcutils.GetAllDBTagsFromStruct(entry)).To(Equal(svcutils.DBTag{
 		"ID": "id", "SequenceID": "sequence_id", "SubscriptionID": "subscription_id",
 		"Report": "report", "CreatedAt": "created_at",
+		"ClaimedBy": "claimed_by", "ClaimExpiresAt": "claim_expires_at",
 	}))
 }

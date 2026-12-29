@@ -68,6 +68,7 @@ func processEvent(ctx context.Context, logger *slog.Logger, client *http.Client,
 		notificationID: event.NotificationID,
 		sequenceID:     event.SequenceID,
 		Success:        err == nil,
+		Result:         make(chan error, 1),
 	}
 }
 

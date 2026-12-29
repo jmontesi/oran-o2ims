@@ -49,11 +49,8 @@ func TestEnqueueReport(t *testing.T) {
 
 	subID := uuid.New()
 	report := testReport(subID, time.Now().UTC())
-	pool.ExpectExec("SELECT pg_advisory_xact_lock").WithArgs(subID.String()).
+	pool.ExpectExec("WITH lock AS").WithArgs(subID, pgxmock.AnyArg(), repo.OutboxChannel).
 		WillReturnResult(pgxmock.NewResult("SELECT", 1))
-	pool.ExpectExec("INSERT INTO notification_outbox").
-		WithArgs(subID, pgxmock.AnyArg()).
-		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	g.Expect(r.EnqueueReport(t.Context(), report)).To(Succeed())
 }
 
@@ -167,4 +164,66 @@ func TestExpireReports(t *testing.T) {
 	deleted, err := r.ExpireReports(t.Context())
 	g.Expect(err).ToNot(HaveOccurred())
 	g.Expect(deleted).To(Equal(int64(3)))
+}
+
+func TestClaimPendingReports(t *testing.T) {
+	g := NewWithT(t)
+	g.Expect(repo.OutboxClaimLease).To(Equal(5 * time.Minute))
+	g.Expect(repo.OutboxClaimBatchSize).To(Equal(100))
+	r, pool := configRepository(t)
+	claimerID := uuid.New()
+	firstID, secondID := uuid.New(), uuid.New()
+	firstSub, secondSub := uuid.New(), uuid.New()
+	created := time.Now().UTC()
+	claimColumns := []string{
+		"id", "sequence_id", "subscription_id", "report", "created_at", "claimed_by", "claim_expires_at",
+	}
+
+	// A claim locks the oldest eligible report per subscription, marks the
+	// selected rows, and returns them with the new lease.
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").WithArgs(10).
+		WillReturnRows(pgxmock.NewRows(claimColumns).
+			AddRow(firstID, 1, firstSub, reportJSON(t, testReport(firstSub, created)), created, nil, nil).
+			AddRow(secondID, 2, secondSub, reportJSON(t, testReport(secondSub, created)), created, nil, nil))
+	pool.ExpectExec("UPDATE notification_outbox SET claimed_by").
+		WithArgs(claimerID, pgxmock.AnyArg(), pgxmock.AnyArg()).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 2))
+	pool.ExpectCommit()
+
+	entries, err := r.ClaimPendingReports(t.Context(), claimerID, 10)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(entries).To(HaveLen(2))
+	for _, entry := range entries {
+		g.Expect(entry.ClaimedBy).ToNot(BeNil())
+		g.Expect(*entry.ClaimedBy).To(Equal(claimerID))
+		g.Expect(entry.ClaimExpiresAt).ToNot(BeNil())
+		g.Expect(*entry.ClaimExpiresAt).To(BeTemporally("~", time.Now().UTC().Add(repo.OutboxClaimLease), time.Minute))
+	}
+
+	// An empty claim commits without issuing an UPDATE.
+	pool.ExpectBegin()
+	pool.ExpectQuery("SELECT .* FROM notification_outbox .*FOR UPDATE SKIP LOCKED").WithArgs(10).
+		WillReturnRows(pgxmock.NewRows(claimColumns))
+	pool.ExpectCommit()
+	entries, err = r.ClaimPendingReports(t.Context(), claimerID, 10)
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(entries).To(BeEmpty())
+}
+
+func TestReleaseReportClaim(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	claimerID, reportID := uuid.New(), uuid.New()
+
+	pool.ExpectExec("UPDATE notification_outbox SET claimed_by = NULL").
+		WithArgs(reportID, claimerID).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	g.Expect(r.ReleaseReportClaim(t.Context(), claimerID, reportID)).To(Succeed())
+
+	// Releasing a report that is not claimed by this claimer is a no-op.
+	pool.ExpectExec("UPDATE notification_outbox SET claimed_by = NULL").
+		WithArgs(reportID, claimerID).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 0))
+	g.Expect(r.ReleaseReportClaim(t.Context(), claimerID, reportID)).To(Succeed())
 }

@@ -25,9 +25,10 @@ type CatchUpFunc func(ctx context.Context) error
 
 // ChannelConfig holds both the real-time handler and optional catch-up configuration for a channel.
 type ChannelConfig struct {
-	Handler         NotificationHandler
-	CatchUpFunc     CatchUpFunc
-	CatchUpInterval time.Duration
+	Handler          NotificationHandler
+	CatchUpFunc      CatchUpFunc
+	CatchUpInterval  time.Duration
+	CatchUpOnConnect bool
 }
 
 // Manager manages the registration and handling of PostgreSQL notification channels.
@@ -48,11 +49,18 @@ func NewListenerManager(pool *pgxpool.Pool) *Manager {
 // RegisterListener adds a new channel along with its notification handler and optional catch-up configuration.
 // If no catch-up is needed for a channel, pass nil for catchUp and 0 for interval.
 func (lm *Manager) RegisterListener(channel string, handler NotificationHandler, catchUp CatchUpFunc, interval time.Duration) {
-	lm.channels[channel] = ChannelConfig{
+	lm.RegisterListenerWithConfig(channel, ChannelConfig{
 		Handler:         handler,
 		CatchUpFunc:     catchUp,
 		CatchUpInterval: interval,
-	}
+	})
+}
+
+// RegisterListenerWithConfig adds a channel with its full configuration.
+// CatchUpOnConnect requests a catch-up scan after every successful LISTEN,
+// including reconnects, so reports committed while disconnected are recovered.
+func (lm *Manager) RegisterListenerWithConfig(channel string, config ChannelConfig) {
+	lm.channels[channel] = config
 }
 
 // StartListeners begins listening on all registered channels.
@@ -61,7 +69,7 @@ func (lm *Manager) StartListeners(ctx context.Context) {
 	for channel, config := range lm.channels {
 		// Start real-time listener.
 		lm.wg.Add(1)
-		go lm.listenChannel(ctx, channel, config.Handler)
+		go lm.listenChannel(ctx, channel, config)
 
 		// Start catch-up routine if a catch-up function is provided.
 		if config.CatchUpFunc != nil && config.CatchUpInterval > 0 {
@@ -72,11 +80,11 @@ func (lm *Manager) StartListeners(ctx context.Context) {
 }
 
 // listenChannel handles notifications for a specific channel.
-func (lm *Manager) listenChannel(ctx context.Context, channel string, handler NotificationHandler) {
+func (lm *Manager) listenChannel(ctx context.Context, channel string, config ChannelConfig) {
 	defer lm.wg.Done()
 	for {
 		// listenAndProcess returns on error (it could simply be a shutdown signal or fatal database error)
-		if err := lm.listenAndProcess(ctx, channel, handler); err != nil {
+		if err := lm.listenAndProcess(ctx, channel, config); err != nil {
 			// Wait before retrying to avoid busy-looping.
 			select {
 			case <-ctx.Done():
@@ -89,8 +97,20 @@ func (lm *Manager) listenChannel(ctx context.Context, channel string, handler No
 	}
 }
 
+// runCatchUpOnConnect runs the configured catch-up scan after a successful
+// LISTEN. It is a no-op unless CatchUpOnConnect is set and a catch-up function
+// is configured, preserving the legacy behavior for other channels.
+func runCatchUpOnConnect(ctx context.Context, channel string, config ChannelConfig) {
+	if !config.CatchUpOnConnect || config.CatchUpFunc == nil {
+		return
+	}
+	if err := config.CatchUpFunc(ctx); err != nil {
+		slog.ErrorContext(ctx, "Catch-up after connect failed", slog.String("channel", channel), slog.Any("error", err))
+	}
+}
+
 // listenAndProcess acquires a connection, sets up LISTEN, and processes notifications.
-func (lm *Manager) listenAndProcess(ctx context.Context, channel string, handler NotificationHandler) error {
+func (lm *Manager) listenAndProcess(ctx context.Context, channel string, config ChannelConfig) error {
 	conn, err := lm.pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to acquire connection for %s: %w", channel, err)
@@ -102,6 +122,12 @@ func (lm *Manager) listenAndProcess(ctx context.Context, channel string, handler
 	}
 
 	slog.InfoContext(ctx, "Listening for notifications", slog.String("channel", channel))
+
+	// Recover anything committed while this listener was disconnected. This
+	// runs before waiting for new notifications so the scan and the LISTEN
+	// cannot miss a wakeup.
+	runCatchUpOnConnect(ctx, channel, config)
+
 	for {
 		notification, err := conn.Conn().WaitForNotification(ctx)
 		if err != nil {
@@ -109,7 +135,7 @@ func (lm *Manager) listenAndProcess(ctx context.Context, channel string, handler
 		}
 		slog.DebugContext(ctx, "Received notification from PG", slog.String("channel", channel), slog.String("payload", notification.Payload))
 		// Process the notification payload using the registered handler.
-		if err := handler(ctx, notification); err != nil {
+		if err := config.Handler(ctx, notification); err != nil {
 			slog.ErrorContext(ctx, "Failed to process notification", slog.String("channel", channel), slog.Any("error", err))
 		}
 	}
