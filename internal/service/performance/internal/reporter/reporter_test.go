@@ -34,3 +34,21 @@ func TestPerSeriesWatermark(t *testing.T) {
 		t.Fatal("dropped a fresh sample")
 	}
 }
+
+func TestSeriesStateTracksEvaluatedAndReportedSamples(t *testing.T) {
+	now := time.Unix(100, 0)
+	state := SeriesState{
+		LastEvaluationTime: now,
+		LastSample:         thanos.EvaluatedSample{Value: 2},
+		LastReportedSample: thanos.EvaluatedSample{Value: 1},
+	}
+	if state.LastSample.Value == state.LastReportedSample.Value {
+		t.Fatal("evaluated and reported samples were conflated")
+	}
+	if state.IsNewEvaluation(now) || state.IsNewEvaluation(now.Add(-time.Second)) {
+		t.Fatal("equal or older evaluation was considered new")
+	}
+	if !state.IsNewEvaluation(now.Add(time.Second)) {
+		t.Fatal("newer evaluation was rejected")
+	}
+}

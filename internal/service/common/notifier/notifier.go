@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -127,6 +128,9 @@ type Notifier struct {
 	// subscriptionRefreshRetryDelay is the delay before retrying a subscription update whose
 	// authoritative re-read failed with a transient (non-NotFound) error.
 	subscriptionRefreshRetryDelay time.Duration
+	// workerWg tracks per-subscription worker goroutines so shutdown can wait
+	// for them to exit.
+	workerWg sync.WaitGroup
 	// notificationProvider is a plugable interface which provides persistence handling for notifications
 	notificationProvider NotificationProvider
 	// subscriptionProvider is a plugable interface which provides persistence handling for subscriptions
@@ -155,6 +159,7 @@ func NewNotifier(subscriptionProvider SubscriptionProvider, notificationProvider
 // Run executes the notifier main loop to respond to changes to the database contents
 func (n *Notifier) Run(ctx context.Context) error {
 	if err := n.init(ctx); err != nil {
+		n.shutdownWorkers()
 		return err
 	}
 
@@ -188,11 +193,22 @@ func (n *Notifier) Run(ctx context.Context) error {
 	}
 }
 
-// shutdownWorkers shuts down each worker
+// startWorker runs a subscription worker and tracks its exit.
+func (n *Notifier) startWorker(run func()) {
+	n.workerWg.Add(1)
+	go func() {
+		defer n.workerWg.Done()
+		run()
+	}()
+}
+
+// shutdownWorkers shuts down each worker and waits for its goroutine to exit.
 func (n *Notifier) shutdownWorkers() {
 	for _, worker := range n.workers {
 		worker.Shutdown()
 	}
+	n.workerWg.Wait()
+	clear(n.workers)
 }
 
 // init runs the onetime initialization steps for the notifier
@@ -249,7 +265,7 @@ func (n *Notifier) loadSubscriptions(ctx context.Context) error {
 			return fmt.Errorf("failed to create subscription worker: %w", err)
 		}
 
-		go n.workers[subscriptionID].Run()
+		n.startWorker(n.workers[subscriptionID].Run)
 	}
 
 	slog.InfoContext(ctx, "subscriptions loaded", slog.Int("count", len(n.workers)))
@@ -432,7 +448,7 @@ func (n *Notifier) handleSubscriptionEvent(ctx context.Context, event *Subscript
 		}
 
 		n.workers[subscriptionID] = worker
-		go worker.Run()
+		n.startWorker(worker.Run)
 
 		if _, pending := n.pendingUpdates[subscriptionID]; pending {
 			// An update event for this subscription arrived before this creation event.
