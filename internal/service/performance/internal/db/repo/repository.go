@@ -52,6 +52,10 @@ type Repository interface {
 	ListJobs(context.Context, PageRequest) (Page[models.MeasurementJob], error)
 	GetJob(context.Context, uuid.UUID) (*models.MeasurementJob, error)
 	CreateJob(context.Context, models.MeasurementJob) (*models.MeasurementJob, error)
+	// InitializePreinstalledJobs inserts missing caller-identified jobs and
+	// refreshes definitions of existing preinstalled jobs without changing
+	// consumer-created jobs or lifecycle state/history.
+	InitializePreinstalledJobs(ctx context.Context, jobs []models.MeasurementJob) error
 	UpdateJob(ctx context.Context, job models.MeasurementJob, expectedVersions ...int64) (*models.MeasurementJob, error)
 	// PatchJob atomically applies a JSON Merge Patch to a consumer-created job's
 	// definition. The original patch preserves explicit nulls and omitted fields.
