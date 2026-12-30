@@ -112,24 +112,51 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 			LastActiveAt: new(time.Time),
 		},
 	}
+	// Give the first job non-default lifecycle state to prove synchronization
+	// preserves it.
+	_, err = pool.Exec(ctx, `UPDATE measurement_job
+		SET state = 'SUSPENDED', status = 'IDLE', suspension = '{}', last_active_at = CURRENT_TIMESTAMP
+		WHERE id = $1`, firstID)
+	requireDatabaseSuccess(t, err)
+
 	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, changed))
-	for _, expected := range []struct {
-		id         uuid.UUID
-		definition pm.MeasurementJobRequest
-	}{
-		{id: firstID, definition: firstDefinition},
-		{id: secondID, definition: secondDefinition},
-	} {
-		job, err := r.GetJob(ctx, expected.id)
-		requireDatabaseSuccess(t, err)
-		g.Expect(job.Version).To(Equal(int64(1)))
-		g.Expect(job.State).To(Equal(pm.ACTIVE))
-		g.Expect(job.Status).To(Equal(pm.RUNNING))
-		g.Expect(job.Preinstalled).To(BeTrue())
-		g.Expect(job.Definition).To(Equal(expected.definition))
-		g.Expect(job.Suspension).To(BeNil())
-		g.Expect(job.LastActiveAt).To(BeNil())
-	}
+
+	first, err := r.GetJob(ctx, firstID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(first.Version).To(Equal(int64(2)))
+	g.Expect(first.State).To(Equal(pm.SUSPENDED))
+	g.Expect(first.Status).To(Equal(pm.IDLE))
+	g.Expect(first.Preinstalled).To(BeTrue())
+	g.Expect(first.Definition).To(Equal(changed[0].Definition))
+	g.Expect(first.Suspension).ToNot(BeNil())
+	g.Expect(first.LastActiveAt).ToNot(BeNil())
+
+	second, err := r.GetJob(ctx, secondID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(second.Version).To(Equal(int64(2)))
+	g.Expect(second.State).To(Equal(pm.ACTIVE))
+	g.Expect(second.Status).To(Equal(pm.RUNNING))
+	g.Expect(second.Preinstalled).To(BeTrue())
+	g.Expect(second.Definition).To(Equal(changed[1].Definition))
+	g.Expect(second.Suspension).To(BeNil())
+	g.Expect(second.LastActiveAt).To(BeNil())
+
+	// Reinitializing the same definitions does not bump the version.
+	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, changed))
+	first, err = r.GetJob(ctx, firstID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(first.Version).To(Equal(int64(2)))
+	second, err = r.GetJob(ctx, secondID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(second.Version).To(Equal(int64(2)))
+
+	// A job omitted from a later batch is left alone.
+	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, []models.MeasurementJob{changed[0]}))
+	second, err = r.GetJob(ctx, secondID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(second.Definition).To(Equal(changed[1].Definition))
+	g.Expect(second.Version).To(Equal(int64(2)))
+
 	var history int
 	requireDatabaseSuccess(t, pool.QueryRow(ctx,
 		"SELECT COUNT(*) FROM collected_measurement WHERE job_id = $1", firstID).Scan(&history))
@@ -172,7 +199,7 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 	requireDatabaseSuccess(t, err)
 	defer func() { requireDatabaseSuccess(t, conn.Close(ctx)) }()
 	reader := &repo.PerformanceRepository{Db: conn}
-	requireDatabaseSuccess(t, reader.InitializePreinstalledJobs(ctx, jobs))
+	requireDatabaseSuccess(t, reader.InitializePreinstalledJobs(ctx, changed))
 	_, err = reader.GetJob(ctx, firstID)
 	requireDatabaseSuccess(t, err)
 

@@ -34,7 +34,7 @@ func TestInitializePreinstalledJobs(t *testing.T) {
 		Suspension:   &pm.MeasurementJobSuspendRequest{},
 		LastActiveAt: new(time.Time),
 	}
-	pool.ExpectExec("INSERT INTO measurement_job").
+	pool.ExpectExec("(?s)INSERT INTO measurement_job.*ON CONFLICT .* DO UPDATE").
 		WithArgs(job.ID, job.Definition, pm.ACTIVE, pm.RUNNING, true).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	g.Expect(r.InitializePreinstalledJobs(t.Context(), []models.MeasurementJob{job})).To(Succeed())
@@ -44,7 +44,7 @@ func TestInitializePreinstalledJobs(t *testing.T) {
 	g.Expect(r.InitializePreinstalledJobs(t.Context(), []models.MeasurementJob{})).To(Succeed())
 
 	failure := errors.New("insert failed")
-	pool.ExpectExec("INSERT INTO measurement_job").
+	pool.ExpectExec("(?s)INSERT INTO measurement_job.*ON CONFLICT .* DO UPDATE").
 		WithArgs(job.ID, job.Definition, pm.ACTIVE, pm.RUNNING, true).
 		WillReturnError(failure)
 	err := r.InitializePreinstalledJobs(t.Context(), []models.MeasurementJob{job})
@@ -59,7 +59,7 @@ func TestInitializePreinstalledJobsSortsIDs(t *testing.T) {
 
 	low := models.MeasurementJob{ID: uuid.UUID{1}, Definition: testJobDefinition()}
 	high := models.MeasurementJob{ID: uuid.UUID{2}, Definition: testJobDefinition()}
-	pool.ExpectExec("INSERT INTO measurement_job").
+	pool.ExpectExec("(?s)INSERT INTO measurement_job.*ON CONFLICT .* DO UPDATE").
 		WithArgs(
 			low.ID, low.Definition, pm.ACTIVE, pm.RUNNING, true,
 			high.ID, high.Definition, pm.ACTIVE, pm.RUNNING, true,

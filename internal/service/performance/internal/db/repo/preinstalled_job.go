@@ -45,7 +45,12 @@ func (r *PerformanceRepository) InitializePreinstalledJobs(
 	job := models.MeasurementJob{}
 	query := psql.Insert(
 		im.Into(job.TableName(), "id", "definition", "state", "status", "preinstalled"),
-		im.OnConflict("id").DoNothing(),
+		im.OnConflict("id").DoUpdate(
+			im.SetCol("definition").To(im.Excluded("definition")),
+			im.SetCol("version").To(psql.Quote("measurement_job", "version").Plus(psql.Raw("1"))),
+			im.Where(psql.Raw(`measurement_job.preinstalled = true
+				AND measurement_job.definition IS DISTINCT FROM EXCLUDED.definition`)),
+		),
 	)
 	// Insert in a stable order so concurrent initializers acquire key locks in
 	// the same sequence and cannot deadlock on the same IDs.
