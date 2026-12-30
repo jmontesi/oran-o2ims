@@ -82,7 +82,7 @@ func (r *Reconciler) ReconcileAll(ctx context.Context) error {
 			return nil
 		}
 		if _, found := seenCursors[request.Next]; found {
-			return errors.Join(append(errs, fmt.Errorf("repeated job page cursor %q", request.Next))...)
+			return errors.Join(append(errs, fmt.Errorf("list jobs: repeated page cursor"))...)
 		}
 		seenCursors[request.Next] = struct{}{}
 

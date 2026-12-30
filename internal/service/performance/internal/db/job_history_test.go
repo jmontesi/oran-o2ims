@@ -61,10 +61,15 @@ func historyTarget(typeID uuid.UUID) resolver.Target {
 	return resolver.Target{Object: pm.MeasuredResource{ObjectTypeId: typeID}}
 }
 
-func historyByDefinition(history []models.CollectedMeasurement) map[uuid.UUID]models.CollectedMeasurement {
-	out := make(map[uuid.UUID]models.CollectedMeasurement, len(history))
+type historyKey struct {
+	objectTypeID uuid.UUID
+	definitionID uuid.UUID
+}
+
+func historyByPair(history []models.CollectedMeasurement) map[historyKey]models.CollectedMeasurement {
+	out := make(map[historyKey]models.CollectedMeasurement, len(history))
 	for _, m := range history {
-		out[m.PerformanceMeasurementDefinitionId] = m
+		out[historyKey{objectTypeID: m.ObjectTypeId, definitionID: m.PerformanceMeasurementDefinitionId}] = m
 	}
 	return out
 }
@@ -216,12 +221,14 @@ func testJobHistoryReconciliation(t *testing.T, pool *pgxpool.Pool) {
 	requireDatabaseSuccess(t, reconciler.ReconcileJob(ctx, *job))
 	history, err = r.ListCollectedMeasurements(ctx, jobID)
 	requireDatabaseSuccess(t, err)
-	byDefinition := historyByDefinition(history)
-	g.Expect(byDefinition).To(HaveLen(2))
-	g.Expect(byDefinition[firstDefinition].IsCurrentlyMeasured).To(BeFalse())
-	expectTimes(g, byDefinition[firstDefinition].TimeDeleted, removed)
-	g.Expect(byDefinition[secondDefinition].IsCurrentlyMeasured).To(BeTrue())
-	expectTimes(g, byDefinition[secondDefinition].TimeAdded, removed)
+	byPair := historyByPair(history)
+	g.Expect(byPair).To(HaveLen(2))
+	firstKey := historyKey{objectTypeID: firstType, definitionID: firstDefinition}
+	secondKey := historyKey{objectTypeID: secondType, definitionID: secondDefinition}
+	g.Expect(byPair[firstKey].IsCurrentlyMeasured).To(BeFalse())
+	expectTimes(g, byPair[firstKey].TimeDeleted, removed)
+	g.Expect(byPair[secondKey].IsCurrentlyMeasured).To(BeTrue())
+	expectTimes(g, byPair[secondKey].TimeAdded, removed)
 
 	// Restoring the original pair reopens its existing history row.
 	catalog.entries = []pmdictionary.Entry{historyEntry(firstDefinition)}
@@ -232,10 +239,10 @@ func testJobHistoryReconciliation(t *testing.T, pool *pgxpool.Pool) {
 	requireDatabaseSuccess(t, reconciler.ReconcileJob(ctx, *job))
 	history, err = r.ListCollectedMeasurements(ctx, jobID)
 	requireDatabaseSuccess(t, err)
-	byDefinition = historyByDefinition(history)
-	g.Expect(byDefinition[firstDefinition].IsCurrentlyMeasured).To(BeTrue())
-	expectTimes(g, byDefinition[firstDefinition].TimeAdded, added, restored)
-	expectTimes(g, byDefinition[firstDefinition].TimeDeleted, removed)
+	byPair = historyByPair(history)
+	g.Expect(byPair[firstKey].IsCurrentlyMeasured).To(BeTrue())
+	expectTimes(g, byPair[firstKey].TimeAdded, added, restored)
+	expectTimes(g, byPair[firstKey].TimeDeleted, removed)
 
 	// A fresh connection sees the committed history.
 	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
@@ -272,7 +279,7 @@ func testJobHistoryReconciliation(t *testing.T, pool *pgxpool.Pool) {
 	}
 	history, err = reader.ListCollectedMeasurements(ctx, jobID)
 	requireDatabaseSuccess(t, err)
-	byDefinition = historyByDefinition(history)
-	expectTimes(g, byDefinition[firstDefinition].TimeAdded, added, restored)
-	expectTimes(g, byDefinition[secondDefinition].TimeAdded, removed)
+	byPair = historyByPair(history)
+	expectTimes(g, byPair[firstKey].TimeAdded, added, restored)
+	expectTimes(g, byPair[secondKey].TimeAdded, removed)
 }

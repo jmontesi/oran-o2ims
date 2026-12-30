@@ -209,6 +209,35 @@ func TestReconcileJobAddsDesiredPairs(t *testing.T) {
 	g.Expect(*saved[0].TimeAdded).To(Equal([]time.Time{fixedNow}))
 }
 
+func TestReconcileJobKeepsObjectTypesDistinct(t *testing.T) {
+	g := NewWithT(t)
+	fixedNow := time.Unix(1000, 0).UTC()
+	jobID, firstType, secondType, definitionID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	repository := &fakeRepository{jobs: []models.MeasurementJob{testJob(jobID)}}
+	catalog := &fakeCatalog{entries: []pmdictionary.Entry{testEntry(definitionID)}}
+	resolver := &fakeResolver{targets: map[uuid.UUID][]resolver.Target{
+		definitionID: {testTarget(firstType), testTarget(secondType)},
+	}}
+	r := &Reconciler{
+		Repository: repository,
+		Catalog:    catalog,
+		Resolver:   resolver,
+		Now:        func() time.Time { return fixedNow },
+	}
+
+	g.Expect(r.ReconcileJob(t.Context(), testJob(jobID))).To(Succeed())
+	saved := repository.savedMeasurements()
+	g.Expect(saved).To(HaveLen(2))
+	byType := make(map[uuid.UUID]models.CollectedMeasurement, len(saved))
+	for _, m := range saved {
+		g.Expect(m.PerformanceMeasurementDefinitionId).To(Equal(definitionID))
+		g.Expect(m.IsCurrentlyMeasured).To(BeTrue())
+		byType[m.ObjectTypeId] = m
+	}
+	g.Expect(byType).To(HaveKey(firstType))
+	g.Expect(byType).To(HaveKey(secondType))
+}
+
 func TestReconcileJobRemovesAndReinstatesPairs(t *testing.T) {
 	g := NewWithT(t)
 	fixedNow := time.Unix(1000, 0).UTC()
