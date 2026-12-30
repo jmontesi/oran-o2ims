@@ -21,9 +21,10 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 )
 
-// InitializePreinstalledJobs inserts the supplied jobs that do not already
-// exist. Existing rows are left untouched, including consumer-created jobs
-// and their lifecycle state and measurement history.
+// InitializePreinstalledJobs inserts missing jobs and refreshes the
+// definition of existing preinstalled jobs when it differs. It preserves
+// lifecycle state and measurement history, never updates consumer-created
+// jobs, and leaves jobs absent from the supplied batch untouched.
 func (r *PerformanceRepository) InitializePreinstalledJobs(
 	ctx context.Context, jobs []models.MeasurementJob,
 ) error {
@@ -48,8 +49,7 @@ func (r *PerformanceRepository) InitializePreinstalledJobs(
 		im.OnConflict("id").DoUpdate(
 			im.SetCol("definition").To(im.Excluded("definition")),
 			im.SetCol("version").To(psql.Quote("measurement_job", "version").Plus(psql.Raw("1"))),
-			im.Where(psql.Raw(`measurement_job.preinstalled = true
-				AND measurement_job.definition IS DISTINCT FROM EXCLUDED.definition`)),
+			im.Where(psql.Raw("measurement_job.preinstalled = true AND measurement_job.definition IS DISTINCT FROM EXCLUDED.definition")),
 		),
 	)
 	// Insert in a stable order so concurrent initializers acquire key locks in
@@ -58,9 +58,13 @@ func (r *PerformanceRepository) InitializePreinstalledJobs(
 	slices.SortFunc(ordered, func(a, b models.MeasurementJob) int {
 		return bytes.Compare(a.ID[:], b.ID[:])
 	})
+	// The catalog supplies a small bounded set of jobs, so one statement is
+	// sufficient. Very large batches would need chunking to stay below
+	// PostgreSQL's parameter limit.
 	for _, job := range ordered {
+		definition := canonicalizeJobDefinition(job.Definition)
 		query.Apply(im.Values(psql.Arg(
-			job.ID, job.Definition, pm.ACTIVE, pm.RUNNING, true,
+			job.ID, definition, pm.ACTIVE, pm.RUNNING, true,
 		)))
 	}
 

@@ -83,6 +83,37 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 		g.Expect(job.LastActiveAt).To(BeNil())
 	}
 
+	// Nil and empty extensions are equivalent and must not bump the version.
+	emptyExtensions := map[string]any{}
+	extensionJobID := uuid.New()
+	extensionDefinition := pm.MeasurementJobRequest{
+		CollectionInterval:           300,
+		MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "cpuUtilization"},
+		Extensions:                   &emptyExtensions,
+	}
+	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, []models.MeasurementJob{{
+		ID: extensionJobID, Definition: extensionDefinition,
+	}}))
+	extensionJob, err := r.GetJob(ctx, extensionJobID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(extensionJob.Version).To(Equal(int64(1)))
+	g.Expect(extensionJob.Definition.Extensions).To(BeNil())
+
+	nilExtensions := extensionDefinition
+	nilExtensions.Extensions = nil
+	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, []models.MeasurementJob{{
+		ID: extensionJobID, Definition: nilExtensions,
+	}}))
+	extensionJob, err = r.GetJob(ctx, extensionJobID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(extensionJob.Version).To(Equal(int64(1)))
+	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, []models.MeasurementJob{{
+		ID: extensionJobID, Definition: extensionDefinition,
+	}}))
+	extensionJob, err = r.GetJob(ctx, extensionJobID)
+	requireDatabaseSuccess(t, err)
+	g.Expect(extensionJob.Version).To(Equal(int64(1)))
+
 	// History must survive reinitialization.
 	_, err = pool.Exec(ctx, `INSERT INTO collected_measurement
 		(job_id, object_type_id, definition_id, time_added, is_currently_measured)
@@ -96,11 +127,9 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 				CollectionInterval:           60,
 				MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "changed"},
 			},
-			State:        pm.SUSPENDED,
-			Status:       pm.IDLE,
+			State:        pm.ACTIVE,
+			Status:       pm.RUNNING,
 			Preinstalled: false,
-			Suspension:   &pm.MeasurementJobSuspendRequest{},
-			LastActiveAt: new(time.Time),
 		},
 		{
 			ID: secondID,
@@ -108,6 +137,9 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 				CollectionInterval:           60,
 				MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "changed"},
 			},
+			State:        pm.SUSPENDED,
+			Status:       pm.IDLE,
+			Preinstalled: false,
 			Suspension:   &pm.MeasurementJobSuspendRequest{},
 			LastActiveAt: new(time.Time),
 		},
@@ -118,18 +150,20 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 		SET state = 'SUSPENDED', status = 'IDLE', suspension = '{}', last_active_at = CURRENT_TIMESTAMP
 		WHERE id = $1`, firstID)
 	requireDatabaseSuccess(t, err)
+	beforeFirst, err := r.GetJob(ctx, firstID)
+	requireDatabaseSuccess(t, err)
 
 	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, changed))
 
 	first, err := r.GetJob(ctx, firstID)
 	requireDatabaseSuccess(t, err)
-	g.Expect(first.Version).To(Equal(int64(2)))
-	g.Expect(first.State).To(Equal(pm.SUSPENDED))
-	g.Expect(first.Status).To(Equal(pm.IDLE))
-	g.Expect(first.Preinstalled).To(BeTrue())
+	g.Expect(first.Version).To(Equal(beforeFirst.Version + 1))
+	g.Expect(first.State).To(Equal(beforeFirst.State))
+	g.Expect(first.Status).To(Equal(beforeFirst.Status))
+	g.Expect(first.Preinstalled).To(Equal(beforeFirst.Preinstalled))
 	g.Expect(first.Definition).To(Equal(changed[0].Definition))
-	g.Expect(first.Suspension).ToNot(BeNil())
-	g.Expect(first.LastActiveAt).ToNot(BeNil())
+	g.Expect(first.Suspension).To(Equal(beforeFirst.Suspension))
+	g.Expect(first.LastActiveAt).To(Equal(beforeFirst.LastActiveAt))
 
 	second, err := r.GetJob(ctx, secondID)
 	requireDatabaseSuccess(t, err)

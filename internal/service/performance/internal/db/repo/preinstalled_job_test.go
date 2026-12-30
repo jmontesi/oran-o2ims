@@ -53,6 +53,22 @@ func TestInitializePreinstalledJobs(t *testing.T) {
 	g.Expect(err.Error()).To(ContainSubstring("initialize preinstalled jobs"))
 }
 
+func TestInitializePreinstalledJobsCanonicalizesExtensions(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+
+	empty := map[string]any{}
+	job := models.MeasurementJob{ID: uuid.New(), Definition: testJobDefinition()}
+	job.Definition.Extensions = &empty
+	canonical := job.Definition
+	canonical.Extensions = nil
+
+	pool.ExpectExec("(?s)INSERT INTO measurement_job.*ON CONFLICT .* DO UPDATE").
+		WithArgs(job.ID, canonical, pm.ACTIVE, pm.RUNNING, true).
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
+	g.Expect(r.InitializePreinstalledJobs(t.Context(), []models.MeasurementJob{job})).To(Succeed())
+}
+
 func TestInitializePreinstalledJobsSortsIDs(t *testing.T) {
 	g := NewWithT(t)
 	r, pool := configRepository(t)

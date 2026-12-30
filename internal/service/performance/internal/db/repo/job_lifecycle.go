@@ -94,16 +94,18 @@ func containsVersion(versions []int64, version int64) bool {
 	return false
 }
 
-// definitionsEqual compares the immutable definition. An omitted extensions
-// map and an explicitly empty one are equivalent.
+// canonicalizeJobDefinition makes an omitted extensions map and an
+// explicitly empty one equivalent.
+func canonicalizeJobDefinition(def pm.MeasurementJobRequest) pm.MeasurementJobRequest {
+	if def.Extensions != nil && len(*def.Extensions) == 0 {
+		def.Extensions = nil
+	}
+	return def
+}
+
+// definitionsEqual compares the immutable definition.
 func definitionsEqual(a, b pm.MeasurementJobRequest) bool {
-	if a.Extensions != nil && len(*a.Extensions) == 0 {
-		a.Extensions = nil
-	}
-	if b.Extensions != nil && len(*b.Extensions) == 0 {
-		b.Extensions = nil
-	}
-	return reflect.DeepEqual(a, b)
+	return reflect.DeepEqual(canonicalizeJobDefinition(a), canonicalizeJobDefinition(b))
 }
 
 func (r *PerformanceRepository) getJobForUpdate(ctx context.Context, id uuid.UUID) (*models.MeasurementJob, error) {
