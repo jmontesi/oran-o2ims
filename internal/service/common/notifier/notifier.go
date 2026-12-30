@@ -66,6 +66,14 @@ type ConfirmedNotificationProvider interface {
 	AcknowledgeNotification(ctx context.Context, notificationID uuid.UUID) error
 }
 
+// NotificationReleaser is an optional extension for confirmed delivery paths.
+// It releases the delivery claim on a report after a failed delivery so that a
+// recovery scan can retry it. Implementations must leave the report pending
+// and must not advance the subscription cursor.
+type NotificationReleaser interface {
+	ReleaseNotification(ctx context.Context, notificationID uuid.UUID) error
+}
+
 // SubscriptionProvider must be implemented by a domain specific model implementor so that the notifier can manage
 // subscriptions on its behalf.
 type SubscriptionProvider interface {
@@ -153,8 +161,15 @@ func (n *Notifier) Run(ctx context.Context) error {
 	for {
 		select {
 		case e := <-n.subscriptionJobCompleteChannel:
-			if err := n.handleSubscriptionJobCompleteEvent(ctx, e); err != nil {
+			err := n.handleSubscriptionJobCompleteEvent(ctx, e)
+			if err != nil {
 				slog.ErrorContext(ctx, "failed to handle subscription job complete event", slog.Any("error", err))
+			}
+			if e.Result != nil {
+				// The buffered result channel lets a confirmed worker wait for the
+				// acknowledgment outcome before it advances its queue. Legacy workers
+				// never read it.
+				e.Result <- err
 			}
 		case e := <-n.notificationChannel:
 			if err := n.handleNotification(ctx, e); err != nil {
@@ -271,8 +286,12 @@ func (n *Notifier) handleNotification(ctx context.Context, event *Notification) 
 	if count == 0 {
 		if _, confirmed := n.notificationProvider.(ConfirmedNotificationProvider); confirmed {
 			// Addressed reports stay pending until acknowledged or expired.
+			// Release the claim so a worker that appears shortly afterward can
+			// receive the report on the next recovery scan instead of waiting
+			// for the lease to expire.
 			slog.DebugContext(ctx, "no matching subscriptions; leaving report pending",
 				slog.String("notificationID", event.NotificationID.String()), slog.Int("sequenceID", event.SequenceID))
+			n.releaseNotificationClaimByID(ctx, event.NotificationID)
 			return nil
 		}
 		// No subscriptions matched just delete the event
@@ -303,6 +322,38 @@ func (n *Notifier) SubscriptionEvent(ctx context.Context, event *SubscriptionEve
 // GetClientFactory return the underlying factory to create httpclient that can be used reach callback url
 func (n *Notifier) GetClientFactory() ClientProvider {
 	return n.clientProvider
+}
+
+// releaseNotificationClaim asks the provider to release its delivery claim
+// after a failed confirmed delivery so a recovery scan can retry the report.
+// Providers that do not implement NotificationReleaser keep their existing
+// behavior. Release errors are logged and never change the completion outcome.
+func (n *Notifier) releaseNotificationClaim(ctx context.Context, event *SubscriptionJobComplete) {
+	releaser, ok := n.notificationProvider.(NotificationReleaser)
+	if !ok {
+		return
+	}
+	if err := releaser.ReleaseNotification(ctx, event.notificationID); err != nil {
+		slog.ErrorContext(ctx, "failed to release notification claim",
+			slog.String("notificationID", event.notificationID.String()),
+			slog.String("subscriptionID", event.subscriptionID.String()),
+			slog.Any("error", err))
+	}
+}
+
+// releaseNotificationClaimByID releases a claim when no subscription worker
+// accepted the report. The report remains pending and becomes claimable again
+// on the next recovery scan.
+func (n *Notifier) releaseNotificationClaimByID(ctx context.Context, notificationID uuid.UUID) {
+	releaser, ok := n.notificationProvider.(NotificationReleaser)
+	if !ok {
+		return
+	}
+	if err := releaser.ReleaseNotification(ctx, notificationID); err != nil {
+		slog.ErrorContext(ctx, "failed to release notification claim",
+			slog.String("notificationID", notificationID.String()),
+			slog.Any("error", err))
+	}
 }
 
 // releaseNotification deletes a notification if it does not match any active subscriptions.
@@ -462,9 +513,13 @@ func (n *Notifier) handleSubscriptionJobCompleteEvent(ctx context.Context, event
 			slog.WarnContext(ctx, "notification delivery failed; leaving report pending",
 				slog.String("notificationID", event.notificationID.String()),
 				slog.String("subscriptionID", event.subscriptionID.String()))
+			n.releaseNotificationClaim(ctx, event)
 			return nil
 		}
 		if err := confirmer.AcknowledgeNotification(ctx, event.notificationID); err != nil {
+			// The report remains pending; release the claim so a recovery scan
+			// can retry it instead of waiting for the lease to expire.
+			n.releaseNotificationClaim(ctx, event)
 			return fmt.Errorf("failed to acknowledge notification: %w", err)
 		}
 		if worker, found := n.workers[event.subscriptionID]; found {

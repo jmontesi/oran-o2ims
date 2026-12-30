@@ -87,5 +87,7 @@ type Repository interface {
 type NotificationOutbox interface {
 	EnqueueReport(context.Context, pm.PerformanceMeasurementReport) error
 	PendingReports(context.Context) ([]models.OutboxEntry, error)
+	ClaimPendingReports(ctx context.Context, claimerID uuid.UUID, limit int) ([]models.OutboxEntry, error)
+	ReleaseReportClaim(ctx context.Context, claimerID, reportID uuid.UUID) error
 	DeleteReport(ctx context.Context, notificationID uuid.UUID) error
 }

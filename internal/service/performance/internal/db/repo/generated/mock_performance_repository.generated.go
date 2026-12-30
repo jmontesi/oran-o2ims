@@ -88,6 +88,21 @@ func (mr *MockRepositoryMockRecorder) ApplyDueJobTransitions(ctx any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyDueJobTransitions", reflect.TypeOf((*MockRepository)(nil).ApplyDueJobTransitions), ctx)
 }
 
+// ClaimPendingReports mocks base method.
+func (m *MockRepository) ClaimPendingReports(ctx context.Context, claimerID uuid.UUID, limit int) ([]models.OutboxEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimPendingReports", ctx, claimerID, limit)
+	ret0, _ := ret[0].([]models.OutboxEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimPendingReports indicates an expected call of ClaimPendingReports.
+func (mr *MockRepositoryMockRecorder) ClaimPendingReports(ctx, claimerID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimPendingReports", reflect.TypeOf((*MockRepository)(nil).ClaimPendingReports), ctx, claimerID, limit)
+}
+
 // CreateJob mocks base method.
 func (m *MockRepository) CreateJob(arg0 context.Context, arg1 models.MeasurementJob) (*models.MeasurementJob, error) {
 	m.ctrl.T.Helper()
@@ -389,6 +404,20 @@ func (mr *MockRepositoryMockRecorder) PendingReports(arg0 any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PendingReports", reflect.TypeOf((*MockRepository)(nil).PendingReports), arg0)
 }
 
+// ReleaseReportClaim mocks base method.
+func (m *MockRepository) ReleaseReportClaim(ctx context.Context, claimerID, reportID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleaseReportClaim", ctx, claimerID, reportID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReleaseReportClaim indicates an expected call of ReleaseReportClaim.
+func (mr *MockRepositoryMockRecorder) ReleaseReportClaim(ctx, claimerID, reportID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseReportClaim", reflect.TypeOf((*MockRepository)(nil).ReleaseReportClaim), ctx, claimerID, reportID)
+}
+
 // ReplacePerformanceServiceConfiguration mocks base method.
 func (m *MockRepository) ReplacePerformanceServiceConfiguration(ctx context.Context, config models.PerformanceServiceConfiguration, conditions repo.ConfigurationPreconditions) (*models.PerformanceServiceConfiguration, error) {
 	m.ctrl.T.Helper()
@@ -510,6 +539,21 @@ func (mr *MockTransactionRepositoryMockRecorder) AdvanceSubscriptionCursor(ctx, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdvanceSubscriptionCursor", reflect.TypeOf((*MockTransactionRepository)(nil).AdvanceSubscriptionCursor), ctx, id, sequenceID)
 }
 
+// ClaimPendingReports mocks base method.
+func (m *MockTransactionRepository) ClaimPendingReports(ctx context.Context, claimerID uuid.UUID, limit int) ([]models.OutboxEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimPendingReports", ctx, claimerID, limit)
+	ret0, _ := ret[0].([]models.OutboxEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimPendingReports indicates an expected call of ClaimPendingReports.
+func (mr *MockTransactionRepositoryMockRecorder) ClaimPendingReports(ctx, claimerID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimPendingReports", reflect.TypeOf((*MockTransactionRepository)(nil).ClaimPendingReports), ctx, claimerID, limit)
+}
+
 // DeleteReport mocks base method.
 func (m *MockTransactionRepository) DeleteReport(ctx context.Context, notificationID uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -595,4 +639,18 @@ func (m *MockTransactionRepository) PendingReports(arg0 context.Context) ([]mode
 func (mr *MockTransactionRepositoryMockRecorder) PendingReports(arg0 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PendingReports", reflect.TypeOf((*MockTransactionRepository)(nil).PendingReports), arg0)
+}
+
+// ReleaseReportClaim mocks base method.
+func (m *MockTransactionRepository) ReleaseReportClaim(ctx context.Context, claimerID, reportID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleaseReportClaim", ctx, claimerID, reportID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReleaseReportClaim indicates an expected call of ReleaseReportClaim.
+func (mr *MockTransactionRepositoryMockRecorder) ReleaseReportClaim(ctx, claimerID, reportID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseReportClaim", reflect.TypeOf((*MockTransactionRepository)(nil).ReleaseReportClaim), ctx, claimerID, reportID)
 }

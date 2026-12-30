@@ -20,6 +20,8 @@ type OutboxEntry struct {
 	SubscriptionID uuid.UUID                       `db:"subscription_id"`
 	Report         pm.PerformanceMeasurementReport `db:"report"`
 	CreatedAt      time.Time                       `db:"created_at"`
+	ClaimedBy      *uuid.UUID                      `db:"claimed_by"`
+	ClaimExpiresAt *time.Time                      `db:"claim_expires_at"`
 }
 
 func (OutboxEntry) TableName() string  { return "notification_outbox" }

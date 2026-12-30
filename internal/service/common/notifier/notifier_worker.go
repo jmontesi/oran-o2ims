@@ -31,6 +31,9 @@ type SubscriptionJobComplete struct {
 	notificationID uuid.UUID
 	sequenceID     int
 	Success        bool
+	// Result receives the outcome of the notifier's completion handling. It is
+	// buffered so the notifier never blocks on a worker that does not wait.
+	Result chan error
 }
 
 // SubscriptionWorker is a placeholder that represents a go routine created to monitor events for a subscription
@@ -56,9 +59,13 @@ type SubscriptionWorker struct {
 	client *http.Client
 	// logger is used to add info to each log produced by the worker
 	logger *slog.Logger
-	// confirmed requires a successful send before the queue advances. Legacy
-	// providers keep their existing completion behavior.
+	// confirmed requires a successful send and acknowledgment before the queue
+	// advances. Legacy providers keep their existing completion behavior.
 	confirmed bool
+	// paused is set after a confirmed delivery or acknowledgment failure. The
+	// failed report and any later queued reports are dropped; the next
+	// notification accepted while paused is treated as the retry.
+	paused bool
 }
 
 // NewSubscriptionWorker creates a new subscription worker object to service a specific subscription
@@ -90,6 +97,32 @@ func NewSubscriptionWorker(ctx context.Context, clientProvider ClientProvider, s
 func (w *SubscriptionWorker) NewNotification(notification *Notification) {
 	w.workMutex.Lock()
 	defer w.workMutex.Unlock()
+
+	if w.confirmed {
+		for _, queued := range w.workQueue {
+			if queued.NotificationID == notification.NotificationID {
+				w.logger.Debug("Notification already queued; ignoring duplicate",
+					slog.String("notificationID", notification.NotificationID.String()),
+					slog.Int("sequenceID", notification.SequenceID))
+				return
+			}
+		}
+	}
+
+	if w.paused {
+		if len(w.workQueue) != 0 {
+			// A paused worker only accepts the retry of the oldest report.
+			w.logger.Warn("Subscription worker is paused; ignoring notification",
+				slog.String("notificationID", notification.NotificationID.String()),
+				slog.Int("sequenceID", notification.SequenceID))
+			return
+		}
+		w.paused = false
+		w.logger.Info("Subscription worker resuming with retried notification",
+			slog.String("notificationID", notification.NotificationID.String()),
+			slog.Int("sequenceID", notification.SequenceID))
+	}
+
 	w.workQueue = append(w.workQueue, notification)
 	w.logger.Debug("Notification enqueued to work queue", slog.Int("size", len(w.workQueue)))
 	if len(w.workQueue) == 1 {
@@ -138,6 +171,10 @@ func (w *SubscriptionWorker) Run() {
 			w.handleCurrentEventCompletion(e)
 		case <-w.workChannel:
 			w.workMutex.Lock()
+			if len(w.workQueue) == 0 {
+				w.workMutex.Unlock()
+				continue
+			}
 			w.processNextEvent(w.ctx, w.workQueue[0])
 			w.workMutex.Unlock()
 		case <-w.ctx.Done():
@@ -160,19 +197,44 @@ func (w *SubscriptionWorker) handleCurrentEventCompletion(e *SubscriptionJobComp
 		return
 	}
 
-	// A confirmed provider must not advance past a failed delivery. The
-	// report stays at the head of the queue until a recovery scan re-dispatches
-	// it or expiry removes it.
-	if w.confirmed && !e.Success {
-		w.logger.Warn("Notification delivery failed; pausing subscription queue",
-			slog.String("notificationID", e.notificationID.String()),
-			slog.Int("sequenceID", e.sequenceID))
-		return
+	if w.confirmed {
+		if !e.Success {
+			// A confirmed provider must not advance past a failed delivery. Drop
+			// the in-memory work; the report remains pending in the database.
+			w.logger.Warn("Notification delivery failed; pausing subscription queue",
+				slog.String("notificationID", e.notificationID.String()),
+				slog.Int("sequenceID", e.sequenceID))
+			w.pauseQueue()
+			return
+		}
+		if e.Result != nil {
+			// Wait for the notifier to acknowledge the report before advancing.
+			// An acknowledgment failure pauses the queue just like a failed send
+			// so later reports cannot overtake the unacknowledged one.
+			select {
+			case err := <-e.Result:
+				if err != nil {
+					w.logger.Warn("Notification acknowledgment failed; pausing subscription queue",
+						slog.String("notificationID", e.notificationID.String()),
+						slog.Int("sequenceID", e.sequenceID),
+						slog.Any("error", err))
+					w.pauseQueue()
+					return
+				}
+			case <-w.ctx.Done():
+				w.logger.Info("subscription worker shutting down while waiting for acknowledgment")
+				return
+			}
+		}
 	}
 
 	// dequeue the completed event and handle the next event
 	w.workMutex.Lock()
 	defer w.workMutex.Unlock()
+	if len(w.workQueue) == 0 {
+		w.logger.Debug("No more events to process")
+		return
+	}
 	w.workQueue = w.workQueue[1:]
 
 	if len(w.workQueue) == 0 {
@@ -183,6 +245,16 @@ func (w *SubscriptionWorker) handleCurrentEventCompletion(e *SubscriptionJobComp
 	w.logger.Debug("Dequeued notification from work queue", slog.Int("size", len(w.workQueue)))
 
 	w.processNextEvent(w.ctx, w.workQueue[0])
+}
+
+// pauseQueue drops all queued work and pauses the worker. The failed report
+// remains pending in the database, so a recovery scan can re-dispatch the
+// oldest report without allowing later reports to overtake it.
+func (w *SubscriptionWorker) pauseQueue() {
+	w.workMutex.Lock()
+	defer w.workMutex.Unlock()
+	w.workQueue = nil
+	w.paused = true
 }
 
 // processNextEvent looks for the next event to be processed.

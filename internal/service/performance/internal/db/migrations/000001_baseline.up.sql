@@ -49,10 +49,14 @@ CREATE TABLE notification_outbox (
     sequence_id BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
     subscription_id UUID NOT NULL REFERENCES performance_subscription ON DELETE CASCADE,
     report JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    claimed_by UUID,
+    claim_expires_at TIMESTAMPTZ
 );
 
 CREATE INDEX notification_outbox_subscription_sequence_idx
     ON notification_outbox (subscription_id, sequence_id);
 CREATE INDEX notification_outbox_created_at_idx
     ON notification_outbox (created_at);
+CREATE INDEX notification_outbox_claim_idx
+    ON notification_outbox (claimed_by, claim_expires_at);
