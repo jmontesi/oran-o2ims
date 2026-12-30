@@ -214,6 +214,9 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("measurement job persistence", func(t *testing.T) {
 		testMeasurementJobs(t, pool)
 	})
+	t.Run("preinstalled job initialization", func(t *testing.T) {
+		testPreinstalledJobs(t, pool)
+	})
 	t.Run("job lifecycle", func(t *testing.T) {
 		testJobLifecycle(t, pool)
 	})

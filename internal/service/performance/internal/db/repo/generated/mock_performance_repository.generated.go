@@ -289,6 +289,20 @@ func (mr *MockRepositoryMockRecorder) InTransaction(ctx, fn any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InTransaction", reflect.TypeOf((*MockRepository)(nil).InTransaction), ctx, fn)
 }
 
+// InitializePreinstalledJobs mocks base method.
+func (m *MockRepository) InitializePreinstalledJobs(ctx context.Context, jobs []models.MeasurementJob) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InitializePreinstalledJobs", ctx, jobs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InitializePreinstalledJobs indicates an expected call of InitializePreinstalledJobs.
+func (mr *MockRepositoryMockRecorder) InitializePreinstalledJobs(ctx, jobs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitializePreinstalledJobs", reflect.TypeOf((*MockRepository)(nil).InitializePreinstalledJobs), ctx, jobs)
+}
+
 // ListCollectedMeasurements mocks base method.
 func (m *MockRepository) ListCollectedMeasurements(ctx context.Context, jobID uuid.UUID) ([]models.CollectedMeasurement, error) {
 	m.ctrl.T.Helper()
