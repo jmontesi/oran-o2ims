@@ -9,6 +9,7 @@ package repo_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/gomega"
@@ -30,6 +31,8 @@ func TestInitializePreinstalledJobs(t *testing.T) {
 		State:        pm.SUSPENDED,
 		Status:       pm.IDLE,
 		Preinstalled: false,
+		Suspension:   &pm.MeasurementJobSuspendRequest{},
+		LastActiveAt: new(time.Time),
 	}
 	pool.ExpectExec("INSERT INTO measurement_job").
 		WithArgs(job.ID, job.Definition, pm.ACTIVE, pm.RUNNING, true).
@@ -96,4 +99,20 @@ func TestInitializePreinstalledJobsRejectsInvalidInput(t *testing.T) {
 			g.Expect(err).To(MatchError(repo.ErrInvalidJobDefinition))
 		})
 	}
+}
+
+func TestInitializePreinstalledJobsRejectsMixedBatchBeforeWriting(t *testing.T) {
+	g := NewWithT(t)
+	r, pool := configRepository(t)
+	valid := models.MeasurementJob{ID: uuid.New(), Definition: testJobDefinition()}
+	invalid := models.MeasurementJob{
+		ID: uuid.New(),
+		Definition: pm.MeasurementJobRequest{
+			MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{},
+		},
+	}
+
+	err := r.InitializePreinstalledJobs(t.Context(), []models.MeasurementJob{valid, invalid})
+	g.Expect(err).To(MatchError(repo.ErrInvalidJobDefinition))
+	g.Expect(pool.ExpectationsWereMet()).To(Succeed())
 }

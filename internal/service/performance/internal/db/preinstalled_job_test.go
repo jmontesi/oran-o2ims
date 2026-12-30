@@ -9,6 +9,7 @@ package db_test
 import (
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -49,6 +50,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 			State:        pm.SUSPENDED,
 			Status:       pm.IDLE,
 			Preinstalled: false,
+			Suspension:   &pm.MeasurementJobSuspendRequest{},
+			LastActiveAt: new(time.Time),
 		},
 		{
 			ID:           secondID,
@@ -56,6 +59,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 			State:        pm.DEPRECATED,
 			Status:       pm.PENDINGDELETE,
 			Preinstalled: false,
+			Suspension:   &pm.MeasurementJobSuspendRequest{},
+			LastActiveAt: new(time.Time),
 		},
 	}
 
@@ -74,6 +79,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 		g.Expect(job.Status).To(Equal(pm.RUNNING))
 		g.Expect(job.Preinstalled).To(BeTrue())
 		g.Expect(job.Definition).To(Equal(expected.definition))
+		g.Expect(job.Suspension).To(BeNil())
+		g.Expect(job.LastActiveAt).To(BeNil())
 	}
 
 	// History must survive reinitialization.
@@ -92,6 +99,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 			State:        pm.SUSPENDED,
 			Status:       pm.IDLE,
 			Preinstalled: false,
+			Suspension:   &pm.MeasurementJobSuspendRequest{},
+			LastActiveAt: new(time.Time),
 		},
 		{
 			ID: secondID,
@@ -99,6 +108,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 				CollectionInterval:           60,
 				MeasurementSelectionCriteria: pm.MeasurementSelectionCriteria{"measurementName": "changed"},
 			},
+			Suspension:   &pm.MeasurementJobSuspendRequest{},
+			LastActiveAt: new(time.Time),
 		},
 	}
 	requireDatabaseSuccess(t, r.InitializePreinstalledJobs(ctx, changed))
@@ -116,6 +127,8 @@ func testPreinstalledJobs(t *testing.T, pool *pgxpool.Pool) {
 		g.Expect(job.Status).To(Equal(pm.RUNNING))
 		g.Expect(job.Preinstalled).To(BeTrue())
 		g.Expect(job.Definition).To(Equal(expected.definition))
+		g.Expect(job.Suspension).To(BeNil())
+		g.Expect(job.LastActiveAt).To(BeNil())
 	}
 	var history int
 	requireDatabaseSuccess(t, pool.QueryRow(ctx,

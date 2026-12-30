@@ -33,9 +33,8 @@ func (r *PerformanceRepository) InitializePreinstalledJobs(
 
 	seen := make(map[uuid.UUID]struct{}, len(jobs))
 	for _, job := range jobs {
-		if job.ID == uuid.Nil || job.Definition.CollectionInterval < 1 ||
-			job.Definition.MeasurementSelectionCriteria == nil {
-			return ErrInvalidJobDefinition
+		if err := validateNewJob(job.ID, job.Definition); err != nil {
+			return err
 		}
 		if _, found := seen[job.ID]; found {
 			return ErrInvalidJobDefinition

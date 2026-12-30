@@ -30,10 +30,19 @@ var (
 	ErrInvalidJobFilter     = errors.New("job filters must be applied by the management layer")
 )
 
+// validateNewJob applies the shared identity and definition rules for job
+// creation and preinstalled-job initialization.
+func validateNewJob(id uuid.UUID, definition pm.MeasurementJobRequest) error {
+	if id == uuid.Nil {
+		return ErrInvalidJobDefinition
+	}
+	return validateJobDefinition(definition)
+}
+
 // CreateJob preserves the ID assigned by the API or catalog.
 func (r *PerformanceRepository) CreateJob(ctx context.Context, job models.MeasurementJob) (*models.MeasurementJob, error) {
-	if job.ID == uuid.Nil || job.Definition.CollectionInterval < 1 || job.Definition.MeasurementSelectionCriteria == nil {
-		return nil, ErrInvalidJobDefinition
+	if err := validateNewJob(job.ID, job.Definition); err != nil {
+		return nil, err
 	}
 	if job.State == "" {
 		job.State = pm.ACTIVE
