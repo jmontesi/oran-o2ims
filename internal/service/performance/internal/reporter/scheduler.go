@@ -30,6 +30,9 @@ type subscriptionRunner struct {
 
 func (r *subscriptionRunner) run(ctx context.Context) {
 	defer close(r.done)
+	// The ticker cadence is fixed for this runner's lifetime. Each tick still
+	// reads the current ACM floor for its query window and step; syncing the
+	// subscription or restarting the service picks up a new ticker cadence.
 	ticker := r.engine.newTicker(r.engine.effectiveInterval(ctx, r.subscription))
 	defer ticker.Stop()
 
@@ -242,6 +245,10 @@ func (e *Engine) effectiveInterval(
 			slog.WarnContext(ctx, "Failed to read ACM collection interval", slog.Any("error", err))
 		} else if configured > 0 {
 			floor = configured
+		} else {
+			slog.WarnContext(ctx, "ACM collection interval is not positive; using default floor",
+				slog.Duration("configured", configured),
+				slog.Duration("defaultFloor", serviceconfig.DefaultIntervalFloor))
 		}
 	}
 	interval := floor

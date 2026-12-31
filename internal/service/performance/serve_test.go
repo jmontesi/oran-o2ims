@@ -92,6 +92,26 @@ func TestRunWithRestartStopsOnCancellation(t *testing.T) {
 	}
 }
 
+func TestRunWithRestartCancellationInterruptsBackoff(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	enteredBackoff := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		runWithRestart(ctx, "test", time.Hour, func(context.Context) error {
+			close(enteredBackoff)
+			return nil
+		})
+		close(done)
+	}()
+	<-enteredBackoff
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("runWithRestart did not interrupt backoff on cancellation")
+	}
+}
+
 func TestEnsureReporterHolder(t *testing.T) {
 	g := NewWithT(t)
 	fake := &callbackReporter{start: func(context.Context) error { return nil }}

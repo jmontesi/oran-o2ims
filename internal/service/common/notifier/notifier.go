@@ -202,13 +202,15 @@ func (n *Notifier) startWorker(run func()) {
 	}()
 }
 
-// shutdownWorkers shuts down each worker and waits for its goroutine to exit.
+// shutdownWorkers shuts down each worker, waits for its goroutine to exit, and
+// clears state that must not leak into a restarted Run.
 func (n *Notifier) shutdownWorkers() {
 	for _, worker := range n.workers {
 		worker.Shutdown()
 	}
 	n.workerWg.Wait()
 	clear(n.workers)
+	clear(n.pendingUpdates)
 }
 
 // init runs the onetime initialization steps for the notifier
@@ -260,12 +262,13 @@ func (n *Notifier) loadSubscriptions(ctx context.Context) error {
 	_, confirmed := n.notificationProvider.(ConfirmedNotificationProvider)
 	for _, s := range subscriptions {
 		subscriptionID := s.SubscriptionID
-		n.workers[subscriptionID], err = NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, &s, confirmed)
+		worker, err := NewSubscriptionWorker(ctx, n.clientProvider, n.subscriptionJobCompleteChannel, &s, confirmed)
 		if err != nil {
 			return fmt.Errorf("failed to create subscription worker: %w", err)
 		}
 
-		n.startWorker(n.workers[subscriptionID].Run)
+		n.workers[subscriptionID] = worker
+		n.startWorker(worker.Run)
 	}
 
 	slog.InfoContext(ctx, "subscriptions loaded", slog.Int("count", len(n.workers)))

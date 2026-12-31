@@ -10,10 +10,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	commonapi "github.com/openshift-kni/oran-o2ims/api/common"
 )
 
 type failingNotificationProvider struct {
@@ -23,6 +26,21 @@ type failingNotificationProvider struct {
 
 func (f *failingNotificationProvider) GetNotifications(context.Context) ([]Notification, error) {
 	return nil, f.err
+}
+
+type failAfterClientProvider struct {
+	mu        sync.Mutex
+	remaining int
+}
+
+func (f *failAfterClientProvider) NewClient(context.Context, commonapi.AuthType) (*http.Client, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.remaining == 0 {
+		return nil, errors.New("client setup failed")
+	}
+	f.remaining--
+	return http.DefaultClient, nil
 }
 
 func TestShutdownWaitsForWorkers(t *testing.T) {
@@ -78,5 +96,30 @@ func TestRunInitFailureStopsWorkers(t *testing.T) {
 	case <-done:
 	case <-time.After(100 * time.Millisecond):
 		t.Fatal("workers leaked after initialization failure")
+	}
+}
+
+func TestRunPartialWorkerLoadFailureStopsWorkers(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	subscriptions := []SubscriptionInfo{
+		{SubscriptionID: uuid.New(), Callback: "http://127.0.0.1/first"},
+		{SubscriptionID: uuid.New(), Callback: "http://127.0.0.1/second"},
+	}
+	n := NewNotifier(
+		&stubSubscriptionProvider{subscriptions: subscriptions},
+		&stubNotificationProvider{},
+		&failAfterClientProvider{remaining: 1},
+	)
+	n.pendingUpdates[uuid.New()] = struct{}{}
+
+	if err := n.Run(ctx); err == nil {
+		t.Fatal("expected initialization error")
+	}
+	if len(n.workers) != 0 {
+		t.Fatalf("workers map not cleared: %d entries", len(n.workers))
+	}
+	if len(n.pendingUpdates) != 0 {
+		t.Fatalf("pending updates not cleared: %d entries", len(n.pendingUpdates))
 	}
 }

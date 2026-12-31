@@ -149,6 +149,11 @@ func (e *Engine) buildQueries(
 				}
 				seenTargets[key] = struct{}{}
 
+				// Availability is intentionally checked per target because
+				// bindings can differ by collecting cluster. A job with D
+				// definitions and T targets can therefore issue D*T Series
+				// probes per tick. Batch or cache these probes if profiling
+				// shows they dominate evaluation latency.
 				availability, err := e.config.Catalog.CheckAvailability(
 					ctx, entry, target.CollectingCluster, window.Start, window.End,
 				)

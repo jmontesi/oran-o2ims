@@ -7,8 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 package reporter
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -476,6 +479,25 @@ func TestEffectiveIntervalFallsBackAndClamps(t *testing.T) {
 	sub := testSubscription(uuid.New())
 	if got := engine.effectiveInterval(context.Background(), sub); got != serviceconfig.DefaultIntervalFloor {
 		t.Fatalf("interval = %s, want %s", got, serviceconfig.DefaultIntervalFloor)
+	}
+}
+
+func TestEffectiveIntervalWarnsOnNonPositiveFloor(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	for _, floor := range []time.Duration{0, -time.Minute} {
+		logs.Reset()
+		engine := newSchedulerTestEngine(t, &fakeRepository{})
+		engine.config.CollectionInterval = func(context.Context) (time.Duration, error) {
+			return floor, nil
+		}
+		engine.effectiveInterval(context.Background(), testSubscription(uuid.New()))
+		if !strings.Contains(logs.String(), "ACM collection interval is not positive") {
+			t.Fatalf("floor %s: expected warning, got logs %q", floor, logs.String())
+		}
 	}
 }
 

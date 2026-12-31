@@ -433,6 +433,8 @@ func countValues(report pm.PerformanceMeasurementReport) int {
 }
 
 func TestSecondsDurationSaturates(t *testing.T) {
+	// maxSeconds is the largest whole-second value that fits in a Duration;
+	// larger values saturate at the true maximum duration.
 	maxSeconds := int64(1<<63-1) / int64(time.Second)
 	cases := []struct {
 		seconds int
