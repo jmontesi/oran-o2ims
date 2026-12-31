@@ -277,6 +277,12 @@ func TestPerformanceServiceConfigurationMigration(t *testing.T) {
 	t.Run("job history lifecycle stale snapshot", func(t *testing.T) {
 		testJobHistoryLifecycleStaleSnapshot(t, pool)
 	})
+	t.Run("reporter delivery", func(t *testing.T) {
+		testReporterDelivery(t, pool)
+	})
+	t.Run("reporter recovery", func(t *testing.T) {
+		testReporterRecovery(t, pool)
+	})
 	requireDatabaseSuccess(t, runner.Down())
 	var removed bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('performance_service_configuration') IS NULL").Scan(&removed)

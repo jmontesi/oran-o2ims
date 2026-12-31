@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"k8s.io/client-go/dynamic"
 	kubeconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
@@ -21,12 +22,15 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/db"
+	"github.com/openshift-kni/oran-o2ims/internal/service/common/notifier"
 	commonserver "github.com/openshift-kni/oran-o2ims/internal/service/common/server"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/api"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/api/generated"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/repo"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/joblifecycle"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/jobretention"
+	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/listener"
+	notifierprovider "github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/notifier_provider"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/reporter"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/serviceconfig"
 )
@@ -106,11 +110,172 @@ func chainSetup(first, second func(context.Context) error) func(context.Context)
 	}
 }
 
-func reporterBackground(r reporter.Reporter) func(context.Context) error {
-	if r == nil {
-		return nil
+type deliveryRuntime struct {
+	notifier func(context.Context) error
+	listener func(context.Context)
+	reporter reporter.Reporter
+}
+
+type deliveryRepository interface {
+	reporter.Repository
+	notifierprovider.SubscriptionRepository
+	notifierprovider.OutboxRepository
+	listener.OutboxRepository
+	repo.NotificationOutbox
+}
+
+func ensureReporterHolder(
+	config *api.PerformanceServerConfig,
+) (reporter.Reporter, *reporter.Holder) {
+	if config.Reporter != nil {
+		return config.Reporter, nil
 	}
-	return r.Start
+	holder := reporter.NewHolder()
+	config.Reporter = holder
+	return nil, holder
+}
+
+func runWithRestart(
+	ctx context.Context,
+	name string,
+	initialBackoff time.Duration,
+	run func(context.Context) error,
+) {
+	backoff := initialBackoff
+	if backoff <= 0 {
+		backoff = time.Second
+	}
+	const maxBackoff = 30 * time.Second
+	for {
+		err := run(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			slog.ErrorContext(ctx, "Background worker failed",
+				slog.String("worker", name), slog.Any("error", err))
+		} else {
+			slog.WarnContext(ctx, "Background worker exited",
+				slog.String("worker", name))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff):
+		}
+		if backoff < maxBackoff {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
+	}
+}
+
+func (w *backgroundWorkers) startDelivery(
+	ctx context.Context, runtime deliveryRuntime, restartBackoff time.Duration,
+) {
+	if runtime.notifier != nil {
+		w.start(ctx, func(ctx context.Context) {
+			runWithRestart(ctx, "notifier", restartBackoff, runtime.notifier)
+		})
+	}
+	if runtime.listener != nil {
+		w.start(ctx, runtime.listener)
+	}
+	if runtime.reporter != nil {
+		w.start(ctx, func(ctx context.Context) {
+			runWithRestart(ctx, "reporter", restartBackoff, runtime.reporter.Start)
+		})
+	}
+}
+
+func parseGlobalCloudID(value string) (uuid.UUID, bool, error) {
+	if value == "" || value == constants.DefaultOCloudID {
+		return uuid.Nil, false, nil
+	}
+	id, err := uuid.Parse(value)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("parse global cloud ID: %w", err)
+	}
+	if id == uuid.Nil {
+		return uuid.Nil, false, nil
+	}
+	return id, true, nil
+}
+
+func buildDeliveryRuntime(
+	ctx context.Context,
+	config *api.PerformanceServerConfig,
+	repository any,
+	pool *pgxpool.Pool,
+	injected reporter.Reporter,
+	holder *reporter.Holder,
+) (deliveryRuntime, error) {
+	depsPresent := config.Catalog != nil && config.Resolver != nil && config.Evaluator != nil
+	globalCloudID := uuid.Nil
+	if injected == nil {
+		configured := false
+		var err error
+		globalCloudID, configured, err = parseGlobalCloudID(config.GlobalCloudID)
+		if err != nil {
+			return deliveryRuntime{}, err
+		}
+		if !depsPresent {
+			return deliveryRuntime{}, nil
+		}
+		if !configured {
+			slog.WarnContext(ctx, "Global cloud ID is not configured; report generation is disabled")
+			return deliveryRuntime{}, nil
+		}
+		if holder == nil {
+			return deliveryRuntime{}, fmt.Errorf("reporter holder is required")
+		}
+	}
+	deliveryRepo, ok := repository.(deliveryRepository)
+	if !ok {
+		if injected != nil {
+			return deliveryRuntime{reporter: injected}, nil
+		}
+		return deliveryRuntime{}, fmt.Errorf("repository does not support report delivery")
+	}
+
+	claimerID := uuid.New()
+	oauthConfig, err := config.CreateOAuthConfig(ctx)
+	if err != nil {
+		return deliveryRuntime{}, fmt.Errorf("create delivery OAuth config: %w", err)
+	}
+	notifierEngine := notifier.NewNotifier(
+		&notifierprovider.SubscriptionProvider{Repository: deliveryRepo},
+		notifierprovider.NewNotificationProvider(deliveryRepo, claimerID),
+		notifier.NewClientFactory(oauthConfig),
+	)
+	runtime := deliveryRuntime{notifier: notifierEngine.Run}
+	if pool != nil {
+		runtime.listener = func(ctx context.Context) {
+			listener.ListenForPerformancePgChannels(ctx, pool, deliveryRepo, notifierEngine, claimerID)
+		}
+	}
+	if injected != nil {
+		runtime.reporter = injected
+		return runtime, nil
+	}
+
+	engine, err := reporter.New(reporter.Config{
+		Repository:         deliveryRepo,
+		Catalog:            config.Catalog,
+		Resolver:           config.Resolver,
+		Evaluator:          config.Evaluator,
+		Delivery:           notifierprovider.OutboxDelivery{Outbox: deliveryRepo},
+		CollectionInterval: config.CollectionInterval,
+		GlobalCloudID:      globalCloudID,
+	})
+	if err != nil {
+		return deliveryRuntime{}, fmt.Errorf("create reporter: %w", err)
+	}
+	holder.Set(engine)
+	runtime.reporter = holder
+	return runtime, nil
 }
 
 // Serve starts the authenticated HTTPS endpoint and any injected reporter.
@@ -135,6 +300,7 @@ func Serve(config *api.PerformanceServerConfig) error {
 			return serviceconfig.CollectionInterval(ctx, hub, config.Query.MCOName)
 		}
 	}
+	injected, holder := ensureReporterHolder(config)
 	server := api.NewPerformanceServer(config)
 	cfg := commonserver.Config{
 		ServiceName: constants.PerformanceServerCmd, Swagger: swagger, Version: api.CurrentVersion,
@@ -163,6 +329,11 @@ func Serve(config *api.PerformanceServerConfig) error {
 	// created it or a caller injected it.
 	cfg.Setup = chainSetup(cfg.Setup, func(ctx context.Context) error {
 		workers.startRepository(ctx, server.ConfigurationRepository)
+		runtime, err := buildDeliveryRuntime(ctx, config, server.ConfigurationRepository, pool, injected, holder)
+		if err != nil {
+			return err
+		}
+		workers.startDelivery(ctx, runtime, time.Second)
 		return nil
 	})
 	cfg.Teardown = func() {
@@ -172,7 +343,6 @@ func Serve(config *api.PerformanceServerConfig) error {
 			}
 		})
 	}
-	cfg.Background = reporterBackground(config.Reporter)
 	if err := commonserver.Serve(cfg); err != nil {
 		return fmt.Errorf("performance server: %w", err)
 	}

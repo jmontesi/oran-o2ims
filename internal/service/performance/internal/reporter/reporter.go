@@ -9,7 +9,10 @@ package reporter
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,6 +21,79 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/db/models"
 	"github.com/openshift-kni/oran-o2ims/internal/service/performance/internal/thanos"
 )
+
+var (
+	// ErrReporterNotReady indicates that a holder has no reporter installed.
+	ErrReporterNotReady = errors.New("reporter is not ready")
+	// ErrAlreadyStarted indicates that Start was called twice.
+	ErrAlreadyStarted = errors.New("reporter already started")
+)
+
+// Ticker is the subset of time.Ticker used by the scheduler.
+type Ticker interface {
+	C() <-chan time.Time
+	Stop()
+}
+
+// Holder forwards Reporter calls to an engine installed later. It lets the
+// management API and lifecycle share one engine even though the DB-backed
+// engine is built during setup.
+type Holder struct {
+	mu       sync.RWMutex
+	reporter Reporter
+}
+
+func NewHolder() *Holder {
+	return &Holder{}
+}
+
+func (h *Holder) Set(r Reporter) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.reporter = r
+}
+
+func (h *Holder) current() (Reporter, error) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.reporter == nil {
+		return nil, ErrReporterNotReady
+	}
+	return h.reporter, nil
+}
+
+func (h *Holder) Start(ctx context.Context) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	if err := r.Start(ctx); err != nil {
+		return fmt.Errorf("start reporter: %w", err)
+	}
+	return nil
+}
+
+func (h *Holder) SyncSubscription(ctx context.Context, sub models.PerformanceSubscription) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	if err := r.SyncSubscription(ctx, sub); err != nil {
+		return fmt.Errorf("sync subscription %s: %w", sub.ID, err)
+	}
+	return nil
+}
+
+func (h *Holder) RemoveSubscription(ctx context.Context, id uuid.UUID) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	if err := r.RemoveSubscription(ctx, id); err != nil {
+		return fmt.Errorf("remove subscription %s: %w", id, err)
+	}
+	return nil
+}
 
 // Reporter runs one active evaluator across replicas. Start blocks until
 // cancellation or error. SyncSubscription and RemoveSubscription are idempotent
@@ -55,9 +131,13 @@ func NewSeriesKey(subscriptionID, jobID uuid.UUID, sample thanos.EvaluatedSample
 }
 
 type SeriesState struct {
-	LastEvaluationTime time.Time
-	LastReportedAt     time.Time // Wall clock for heartbeat scheduling.
-	LastValue          float64
+	LastEvaluationTime    time.Time
+	LastReportedAt        time.Time // Wall clock for heartbeat scheduling.
+	LastValue             float64
+	LastSample            thanos.EvaluatedSample
+	LastReportedSample    thanos.EvaluatedSample
+	LastUnavailableStatus string
+	LastUnavailableReason string
 }
 
 // IsNewEvaluation suppresses repeated and out-of-order evaluation steps across ticks.
